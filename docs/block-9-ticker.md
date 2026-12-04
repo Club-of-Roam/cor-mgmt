@@ -82,3 +82,17 @@ Kontrollierte Übernahme einer frischen Bestandskopie, Prüfung aller historisch
 | F-TICK-04 | Historischer Telefonnummern-Helfer bleibt kompatibel; er erteilt keine Rechte und ordnet keine neuen Webbeiträge zu |
 
 Installations- und Übergangsfälle prüfen zusätzlich Neuinstallation, Wiederholung, Fortsetzung nach Unterbrechung, Quell-/Zieländerung, ursprüngliche UTF-32-Struktur, binäre Zusatzspalten, unbekannte Kodierung, nicht transaktionalen Checkpoint und zwei echte parallele Writerprozesse. Die ursprünglichen Quellbefunde des Referenzkatalogs sind historische Ausgangsbefunde; die heutige Umsetzung ersetzt deren alte Schreibverträge.
+
+## Abgleich mit ursprünglichem Tickerablauf – 2026-11-22
+
+Auf Benutzerwunsch wurden die ursprünglichen Pluginquellen aus der unveränderten Ausgangssicherung gelesen, ohne diese auszuführen oder Git zu verwenden. Die folgenden Originalverweise beziehen sich auf die archivierte Fassung, nicht auf gleichnamige inzwischen ersetzte Dateien. Das ist ein Quellvergleich, keine ausgeführte Browserabnahme des Originals.
+
+| Teil | Belegter Originalablauf | Aktuelle Abweichung / Ziel |
+|---|---|---|
+| Beitragswahl | `includes/class-h3-mgmt-ticker.php`, ursprüngliche Zeilen 470–620: getrennte Formulare für Text, Bild mit Text, Standort und YouTube | `TickerBoundary::form` bietet Typauswahl und dennoch alle Felder. UI-51 an bewährten Aufgabenbereichen ausrichten |
+| Bildvorbereitung | Ursprüngliches `js/app.js:65` ruft Verkleinerung auf 1200 auf; `js/resize.js:38–47` begrenzt die lange Kante. Uploadstatus und Sendebutton erst nach Uploadantwort, `app.js:55–80` | Neues Formular überträgt Originaldatei ohne diesen Vorbereitungsschritt; mögliche Größenprobleme UI-53 damit zusätzlich erklärt, konkrete erste Fehlerdatei weiterhin unbekannt |
+| Bestätigung | Ursprüngliches `includes/class-h3-mgmt-ticker.php:338–380`: nach Bildversand Bestätigung, Bild, Drehkorrektur und Rückweg | Neuer `TickerBoundary::post` leitet ohne bestätigende Abschlussansicht zurück. UI-54/UI-55 |
+| Drehfunktion | Originalcontroller bot 90° links, 180° und 90° rechts in der Versand-/Korrekturansicht. Ursprüngliches `templates/frontend-ticker.php:87–113` enthält keine Drehbuttons im Beitrag | `TickerBoundary::item` bietet dem Autor eines eigenen registrierten Bildes Drehknöpfe direkt im Feed. Keine neue Grundfunktion, aber veränderter Ort im Ablauf; zurück in gezielte Bearbeitung verschieben |
+| Beitragsdarstellung | Originaltemplate: Routenlogo, Teamname/Mitglieder, Zeitpunkt, Bildlink zur Großansicht und gesonderter Begleittext | Aktuelle Darstellung betont Absender/ID; Bildlink nur in Moderationsansicht. Hierarchie und Großansicht gemäß UI-52/UI-55 angleichen |
+
+Die bewährte Bedienung soll erhalten bzw. wiederhergestellt werden, nicht die unsicheren technischen Schreibwege. Geschützte WordPress-Endpunkte, Objektberechtigungen, Nonces, atomare Writer, Revisionen und unveränderte Originalmedien bleiben erforderlich. Alte direkt erreichbare Upload-PHP-Endpunkte oder SQL-Schreiber nicht wieder aktivieren. Keine vorhandenen Beiträge oder Bilder bei diesem Vergleich verändert.

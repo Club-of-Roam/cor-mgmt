@@ -1,5 +1,7 @@
 # Masterplan cor-mgmt 2.0
 
+Versions- und Veröffentlichungsplan (Benutzervorgabe 2026-12-04): Der geplante Umbau einschließlich des einmaligen geführten Bestandsumstiegs UI-66 gehört vollständig zum Ziel cor-mgmt 2.0. Bereits 2.0 muss als vollständiges WordPress-Plugin per ZIP neu installierbar und ohne Altbestand nutzbar sein; Installierbarkeit wird nicht auf 3.0 verschoben. 2.0 dient zunächst dem eigenen Betrieb und dem einmaligen Übergang des vorhandenen 1.x-Bestands. Öffentliche Veröffentlichung ist optional und frühestens als 3.0 vorgesehen. Für externe Nutzer einer möglichen öffentlichen 3.0 sind Neuinstallationen maßgeblich; ein allgemeiner Upgrade-/Migrationsweg fremder 1.x-Installationen auf 2.0 oder 3.0 wird nicht entwickelt oder zugesagt. Eigener übernommener Bestand, historische Daten und Wiederherstellungsinformationen bleiben erhalten. Daraus folgt keine Entscheidung über spätere reguläre Updates von 2.x auf 3.x. Einmalige Umstellungsoberfläche nach verifiziertem Abschluss aus dem Normalbetrieb nehmen; wiederkehrende Eventeinrichtung und Rennarchivierung bleiben reguläre Funktionen. Planung, keine bereits erreichte Releasefreigabe; Pluginheader und Speicher-/Migrationsversionen unverändert.
+
 Freigegebene Grundlage: 2026-11-01. Dieses Dokument verbindet Bestandsanalyse, Modernisierung, Dokumentation und Tests.
 
 ## Ziel und Grenzen
@@ -21,6 +23,10 @@ Eigenständiges WordPress-Plugin als verbindliches Releasekriterium: Installatio
 ## Referenzabschluss
 
 Block 0 ist am 2026-11-02 als Analyse-/Referenz-/Testgrundlagenpaket abgeschlossen. Belege und klare Grenzen: [block-0-acceptance.md](block-0-acceptance.md). Sämtliche Bereiche besitzen nachvollziehbare Referenzszenarien; isolierte und echte WordPress-Integration sind auf PHP 8.2/8.3/8.4/8.5 geprüft. Keine Sicherheits- oder Releasefreigabe des Altbestands. Die Definition of Done unten betrifft die fertige Version 2, nicht den Referenzabschluss.
+
+## Geführter Produktivumstieg (ergänzt 2026-12-04)
+
+UI-66 ist als einmaliges internes Arbeitspaket für die eigene Bestandsinstallation innerhalb Block 10 vor Produktivfreigabe eingeplant, nicht als allgemeines Werkzeug für öffentlich installierende Betreiber: bisherige Konvertierungs-, Übernahme- und Umschaltwerkzeuge durch einen gemeinsamen Assistenten mit lesender Vorprüfung, konkreter Sicherungs-/Wartungsvorbereitung, geordneten Schritten, Datenvergleich, ausdrücklicher Aktivierung und sicherer Wiederaufnahme führen. Bereits erledigte Schritte erkennen; Checkboxen nicht mit tatsächlich ausgeführter Sicherung oder Schreibsperre verwechseln. Nach Abschluss erneuten regulären Start verhindern und die Umstellung aus der normalen Navigation entfernen; Status/Prüfprotokoll und erforderliche administrative Wiederherstellungsinformationen erhalten. Neue Events benötigen keine erneute Umstellung. Öffentliche Distribution ist aktuell nicht vorgesehen und wäre separat zu entscheiden; der bestehende eigenständige Installations-/Paketvertrag bleibt bestehen. Spätere Archivierung einzelner Rennen getrennt führen. Umfang und geplante Abnahmen: [Block 10 / UI-66](block-10-acceptance.md). Planung beschlossen, noch nicht implementiert; keine bestehende Produktionsfreigabe.
 
 ## Arbeitspakete
 

@@ -20,7 +20,7 @@ final class SchemaTools
         add_action('wp_ajax_cor_mgmt_schema', [self::class,'request']);
         add_action('admin_enqueue_scripts', static function (string $hook): void {
             if ($hook === 'tools_page_cor-mgmt-system') {
-                wp_enqueue_script('cor-mgmt-schema', plugins_url('js/h3-mgmt-schema.js', dirname(__DIR__, 2) . '/h3-management.php'), [], '1.1', true);
+                wp_enqueue_script('cor-mgmt-schema', plugins_url('js/h3-mgmt-schema.js', dirname(__DIR__, 2) . '/h3-management.php'), [], '1.3', true);
             }
         });
     }
@@ -40,10 +40,10 @@ final class SchemaTools
             wp_send_json_error(['code' => 'requirements'], 400);
         }
         $operation = $_POST['operation'] ?? null;
-        if (!is_string($operation) || !in_array($operation, ['install','participation-setup','results-setup','donation-setup','communication-setup','mail-queue-setup','broadcast-setup','exchange-setup','archive-setup','donation-audit','preflight','start','step','abandon'], true)) {
+        if (!is_string($operation) || !in_array($operation, ['install','participation-setup','results-setup','donation-setup','communication-setup','mail-queue-setup','broadcast-setup','exchange-setup','exchange-review','exchange-convert','archive-setup','donation-audit','preflight','start','step','abandon'], true)) {
             wp_send_json_error(['code' => 'invalid_operation'], 400);
         }
-        if (in_array($operation, ['start','step'], true) && (($_POST['backup'] ?? '') !== '1' || ($_POST['quiesced'] ?? '') !== '1')) {
+        if (in_array($operation, ['start','step','exchange-convert'], true) && (($_POST['backup'] ?? '') !== '1' || ($_POST['quiesced'] ?? '') !== '1')) {
             wp_send_json_error(['code' => 'maintenance_prerequisites'], 400);
         }
         global $wpdb;
@@ -76,6 +76,12 @@ final class SchemaTools
             } elseif ($operation === 'exchange-setup') {
                 (new Installer($db))->exchange();
                 $data = ['reload' => true];
+            } elseif ($operation === 'exchange-review' || $operation === 'exchange-convert') {
+                $storage = new \Cor\Mgmt\Infrastructure\WordPress\Schema\ExchangeStorage($db);
+                $fingerprint = $_POST['exchange_fingerprint'] ?? '';
+                $report = $operation === 'exchange-review' ? $storage->report()
+                    : $storage->convert(is_string($fingerprint) ? wp_unslash($fingerprint) : '', ($_POST['backup'] ?? '') === '1', ($_POST['quiesced'] ?? '') === '1');
+                $data = ['exchange_fingerprint' => $report['fingerprint'], 'engine' => $report['engine'], 'count' => $report['count'], 'reload' => $operation === 'exchange-convert'];
             } elseif ($operation === 'archive-setup') {
                 (new Installer($db))->archive();
                 $data = ['reload' => true];
@@ -132,7 +138,7 @@ final class SchemaTools
         /* Unrecognized target storage is reported by explicit preflight. */
         }
         echo '<section id="cor-mgmt-schema" data-url="' . esc_url(admin_url('admin-ajax.php')) . '" data-nonce="' . esc_attr(wp_create_nonce('cor-mgmt-schema')) . '" data-busy-text="' . esc_attr__('Please wait, processing...', 'h3-mgmt') . '" data-reload-text="' . esc_attr__('Processing complete. Reloading the page...', 'h3-mgmt') . '" data-complete-text="' . esc_attr__('Processing complete.', 'h3-mgmt') . '" data-error-text="' . esc_attr__('Processing failed. Please review the message below.', 'h3-mgmt') . '">';
-        echo '<p data-progress role="status" aria-live="polite" hidden><span data-spinner class="spinner is-active" style="float:none;vertical-align:middle;margin:0 8px 0 0" aria-hidden="true"></span><strong data-progress-text></strong></p>';
+        echo '<div data-progress role="status" aria-live="polite" hidden><p><span data-spinner class="spinner" style="display:none;float:none;vertical-align:middle;margin:0 8px 0 0" aria-hidden="true" hidden></span><strong data-progress-text></strong></p></div>';
         if ($status === InstallationStatus::Ready && !\Cor\Mgmt\Infrastructure\WordPress\Schema\ParticipationSchema::ready($db)) {
             echo '<p><button type="button" class="button button-primary" data-operation="participation-setup">' . esc_html__('Set up team and invitation storage', 'h3-mgmt') . '</button></p>';
         }
@@ -161,6 +167,17 @@ final class SchemaTools
             echo '<p><button type="button" class="button" data-operation="donation-audit">' . esc_html__('Review donation storage (read only)', 'h3-mgmt') . '</button></p>';
         }
         echo '<h2>' . esc_html__('Database setup and migration', 'h3-mgmt') . '</h2>';
+        if ($status === InstallationStatus::Ready && $db->exists($db->table('h3_mgmt_xchange'))) {
+            $engine = $db->scalar($db->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s', $db->table('h3_mgmt_xchange')));
+            $pending = (new \Cor\Mgmt\Infrastructure\WordPress\Schema\ExchangeStorage($db))->pending();
+            echo '<h3>' . esc_html__('HitchMate XChange storage', 'h3-mgmt') . '</h3>';
+            if ($engine === 'InnoDB' && !$pending) {
+                echo '<div class="notice notice-success inline" role="status"><p>' . esc_html__('Exchange storage uses InnoDB. No conversion is required.', 'h3-mgmt') . '</p></div>';
+            } else {
+                echo '<p>' . esc_html__('Saving exchange messages is blocked until storage is converted and verified. First review the table. Before conversion, confirm a restorable database backup and stop all writers using the confirmations below. Conversion changes only the exchange table engine; messages, IDs, timestamps and indexes are compared afterwards. An interrupted conversion can be reviewed and verified again.', 'h3-mgmt') . '</p>';
+                echo '<p><button type="button" class="button" data-operation="exchange-review">' . esc_html__('Review exchange storage (read only)', 'h3-mgmt') . '</button> <button type="button" class="button" data-operation="exchange-convert">' . esc_html__('Convert exchange storage to InnoDB and verify', 'h3-mgmt') . '</button></p>';
+            }
+        }
         echo '<p>' . esc_html__('Migration prepares a separate verified copy and retains current data. Active storage switching and frozen race archives are managed separately in the archive tools.', 'h3-mgmt') . '</p>';
         echo '<p><a class="button" href="' . esc_url(admin_url('tools.php?page=cor-mgmt-archives')) . '">' . esc_html__('Open archive and storage transition tools', 'h3-mgmt') . '</a></p>';
         if ($status === InstallationStatus::Fresh || (new Installer($db))->pendingFresh()) {

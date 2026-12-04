@@ -59,13 +59,13 @@ Generiert mit `python tools/build-inventory.py`. Literale GET/POST/FILES/COOKIE/
 | [mutate](../src/WordPress/EventAdmin.php#L34) | `GET:bulk` |  |
 | [render](../src/WordPress/EventList.php#L30) | `GET:country_filter`, `GET:event_page`, `GET:number_filter`, `GET:order`, `GET:orderby`, `GET:race_filter`, `GET:route_filter` |  |
 | [result](../src/WordPress/ExchangeBoundary.php#L40) | `POST:submitted` |  |
-| [shortcode](../src/WordPress/ExchangeBoundary.php#L52) | `GET:exchange_page` |  |
-| [page](../src/WordPress/ExchangeBoundary.php#L92) | `GET:exchange_page` |  |
+| [shortcode](../src/WordPress/ExchangeBoundary.php#L59) | `GET:exchange_page` |  |
+| [page](../src/WordPress/ExchangeBoundary.php#L99) | `GET:exchange_page` |  |
 | [page](../src/WordPress/MailQueueAdmin.php#L59) | `GET:message_id`, `GET:queue_page`, `GET:race_id`, `POST:message_id`, `POST:race_id` |  |
 | [prepare](../src/WordPress/ProfileAvatar.php#L60) | `FILES:cor_profile_avatar` |  |
 | [control](../src/WordPress/ResultFrontend.php#L13) | `GET:cor_result_route`, `GET:stage`, `POST:submitted` |  |
 | [table](../src/WordPress/ResultFrontend.php#L112) | `GET:ranking_route` |  |
-| [request](../src/WordPress/SchemaTools.php#L27) | `POST:backup`, `POST:fingerprint`, `POST:nonce`, `POST:operation`, `POST:quiesced`, `POST:run_id` |  |
+| [request](../src/WordPress/SchemaTools.php#L27) | `POST:backup`, `POST:exchange_fingerprint`, `POST:fingerprint`, `POST:nonce`, `POST:operation`, `POST:quiesced`, `POST:run_id` |  |
 | [register](../src/WordPress/SitePages.php#L22) | `GET:page`, `GET:race_id`, `POST:race_id` |  |
 | [submit](../src/WordPress/SitePages.php#L145) | `POST:cor_mgmt_nonce`, `POST:kind`, `POST:page_id`, `POST:page_operation`, `POST:race_id` |  |
 | [render](../src/WordPress/SitePages.php#L236) | `GET:cor_pages_saved` |  |

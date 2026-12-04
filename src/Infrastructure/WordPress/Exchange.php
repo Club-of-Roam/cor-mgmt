@@ -67,6 +67,9 @@ final class Exchange
             throw new CommunicationException('invalid_exchange_message');
         }
         return $this->db->locked(function () use ($actor, $id, $message, $revision, $moderation): int {
+            if ((new \Cor\Mgmt\Infrastructure\WordPress\Schema\ExchangeStorage($this->db))->pending()) {
+                throw new CommunicationException('exchange_storage_review_required');
+            }
             if (!ExchangeSchema::ready($this->db)) {
                 throw new CommunicationException('exchange_setup_required');
             }

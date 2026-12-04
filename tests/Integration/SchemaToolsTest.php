@@ -7,6 +7,124 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 final class SchemaJsonExit extends \RuntimeException {}
 final class SchemaToolsTest extends TestCase {
+    public function testExchangeConversionPreservesTheHistoricalLatin1Schema(): void {
+        global $wpdb;
+        $db = new \Cor\Mgmt\Infrastructure\WordPress\Schema\Database($wpdb);
+        (new \Cor\Mgmt\Infrastructure\WordPress\Schema\Installer($db))->exchange();
+        $table = $db->table('h3_mgmt_xchange');
+        $holding = $db->table('exchange_synthetic_holding');
+        $db->execute($db->prepare('RENAME TABLE %i TO %i', $table, $holding));
+        try {
+            $db->execute($db->prepare('CREATE TABLE %i (id int unsigned NOT NULL AUTO_INCREMENT, user_id int unsigned NOT NULL, message text NOT NULL, time timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY id (id)) ENGINE=MyISAM AUTO_INCREMENT=289 DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci', $table));
+            $db->execute($db->prepare('INSERT INTO %i (id,user_id,message,time) VALUES (12,1,%s,%s)', $table, "Grüße aus Köln\nSynthetic notice", '2001-02-03 04:05:06'));
+            $storage = new \Cor\Mgmt\Infrastructure\WordPress\Schema\ExchangeStorage($db);
+            $before = $storage->report();
+            $after = $storage->convert($before['fingerprint'], true, true);
+            self::assertSame($before['content'], $after['content']);
+            self::assertSame($before['schema'], $after['schema']);
+            self::assertSame('InnoDB', $after['engine']);
+            self::assertSame('289', $db->scalar($db->prepare('SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s', $table)));
+        } finally {
+            $db->execute($db->prepare('DROP TABLE IF EXISTS %i', $table));
+            $db->execute($db->prepare('RENAME TABLE %i TO %i', $holding, $table));
+            delete_option('cor_mgmt_exchange_engine');
+        }
+    }
+    public function testExchangeConversionRequiresReviewAndMaintenanceAndPreservesData(): void {
+        global $wpdb;
+        $db = new \Cor\Mgmt\Infrastructure\WordPress\Schema\Database($wpdb);
+        (new \Cor\Mgmt\Infrastructure\WordPress\Schema\Installer($db))->exchange();
+        $table = $db->table('h3_mgmt_xchange');
+        $storage = new \Cor\Mgmt\Infrastructure\WordPress\Schema\ExchangeStorage($db);
+        try {
+            $db->execute($db->prepare('INSERT INTO %i (user_id,message,time) VALUES (0,%s,%s)', $table, 'Synthetic preservation test', '2001-02-03 04:05:06'));
+            $before = $db->rows($db->prepare('SELECT * FROM %i ORDER BY id', $table));
+            $db->execute($db->prepare('ALTER TABLE %i ENGINE=MyISAM', $table));
+            ob_start();
+            SchemaTools::render(\Cor\Mgmt\Domain\InstallationStatus::Ready);
+            $html = ob_get_clean();
+            self::assertStringContainsString('data-operation="exchange-review"', $html);
+            self::assertStringContainsString('data-operation="exchange-convert"', $html);
+            self::assertStringContainsString('data-backup', $html);
+            self::assertStringContainsString('data-quiesced', $html);
+            $_POST = ['nonce' => wp_create_nonce('cor-mgmt-schema'), 'operation' => 'exchange-review'];
+            $review = $this->request();
+            self::assertTrue($review['success']);
+            self::assertSame('MyISAM', $review['data']['engine']);
+            self::assertArrayNotHasKey('content', $review['data']);
+            self::assertSame($before, $db->rows($db->prepare('SELECT * FROM %i ORDER BY id', $table)));
+            $_POST['operation'] = 'exchange-convert';
+            $_POST['exchange_fingerprint'] = $review['data']['exchange_fingerprint'];
+            foreach ([['0','0'],['1','0'],['0','1']] as [$backup, $stopped]) {
+                $_POST['backup'] = $backup; $_POST['quiesced'] = $stopped;
+                self::assertSame('maintenance_prerequisites', $this->request()['data']['code']);
+                self::assertSame('MyISAM', $storage->report()['engine']);
+            }
+            $_POST['backup'] = $_POST['quiesced'] = '1';
+            $_POST['exchange_fingerprint'] = str_repeat('0', 64);
+            self::assertSame('exchange_storage_changed', $this->request()['data']['code']);
+            $_POST['exchange_fingerprint'] = $review['data']['exchange_fingerprint'];
+            self::assertTrue($this->request()['success']);
+            self::assertSame('InnoDB', $storage->report()['engine']);
+            self::assertFalse($storage->pending());
+            self::assertSame($before, $db->rows($db->prepare('SELECT * FROM %i ORDER BY id', $table)));
+            ob_start();
+            SchemaTools::render(\Cor\Mgmt\Domain\InstallationStatus::Ready);
+            $html = ob_get_clean();
+            self::assertStringContainsString('Exchange storage uses InnoDB.', $html);
+            self::assertStringNotContainsString('data-operation="exchange-convert"', $html);
+            $current = $storage->report();
+            $storage->convert($current['fingerprint'], true, true);
+            self::assertSame($current, $storage->report());
+        } finally {
+            $db->execute($db->prepare('ALTER TABLE %i ENGINE=InnoDB', $table));
+            $db->execute($db->prepare('DELETE FROM %i WHERE user_id=0 AND message=%s', $table, 'Synthetic preservation test'));
+            delete_option('cor_mgmt_exchange_engine');
+        }
+    }
+
+    public function testExchangeInterruptedVerificationBlocksWritesAndCanResume(): void {
+        global $wpdb;
+        $db = new \Cor\Mgmt\Infrastructure\WordPress\Schema\Database($wpdb);
+        (new \Cor\Mgmt\Infrastructure\WordPress\Schema\Installer($db))->exchange();
+        $storage = new \Cor\Mgmt\Infrastructure\WordPress\Schema\ExchangeStorage($db);
+        $before = $storage->report();
+        try {
+            $db->setOption('cor_mgmt_exchange_engine', json_encode(['state' => 'verifying', 'content' => $before['content'], 'schema' => $before['schema'], 'count' => $before['count']], JSON_THROW_ON_ERROR));
+            self::assertTrue($storage->pending());
+            try {
+                \Cor\Mgmt\WordPress\ExchangeBoundary::manager()->save(get_current_user_id(), 0, 'Must not write', 'unused');
+                self::fail('Unverified storage accepted a write');
+            } catch (\Cor\Mgmt\Application\Communication\CommunicationException $error) {
+                self::assertSame('exchange_storage_review_required', $error->getMessage());
+            }
+            $storage->convert($before['fingerprint'], true, true);
+            self::assertFalse($storage->pending());
+            self::assertSame($before, $storage->report());
+        } finally {
+            delete_option('cor_mgmt_exchange_engine');
+        }
+    }
+
+    public function testExchangeInterruptedVerificationRejectsChangedContent(): void {
+        global $wpdb;
+        $db = new \Cor\Mgmt\Infrastructure\WordPress\Schema\Database($wpdb);
+        (new \Cor\Mgmt\Infrastructure\WordPress\Schema\Installer($db))->exchange();
+        $storage = new \Cor\Mgmt\Infrastructure\WordPress\Schema\ExchangeStorage($db);
+        $before = $storage->report();
+        try {
+            $db->setOption('cor_mgmt_exchange_engine', json_encode(['state' => 'verifying', 'content' => str_repeat('0', 64), 'schema' => $before['schema'], 'count' => $before['count']], JSON_THROW_ON_ERROR));
+            try {
+                $storage->convert($before['fingerprint'], true, true);
+                self::fail('Changed content was accepted');
+            } catch (\Cor\Mgmt\Application\Migration\MigrationException $error) {
+                self::assertSame('exchange_storage_review_required', $error->getMessage());
+            }
+            self::assertTrue($storage->pending());
+        } finally {
+            delete_option('cor_mgmt_exchange_engine');
+        }
+    }
     private array $post;
     private array $server;
     private int $user;
@@ -39,6 +157,8 @@ final class SchemaToolsTest extends TestCase {
     }
     public static function invalidRequests(): array {
         return [
+            ['GET',true,'valid','exchange-convert','post_required'],['POST',false,'valid','exchange-convert','forbidden'],['POST',true,'wrong','exchange-convert','invalid_nonce'],
+            ['GET',true,'valid','exchange-review','post_required'],['POST',false,'valid','exchange-review','forbidden'],['POST',true,'wrong','exchange-review','invalid_nonce'],
             ['GET',true,'valid','archive-setup','post_required'],['POST',false,'valid','archive-setup','forbidden'],['POST',true,'wrong','archive-setup','invalid_nonce'],
             ['GET',true,'valid','mail-queue-setup','post_required'],['POST',false,'valid','mail-queue-setup','forbidden'],['POST',true,'wrong','mail-queue-setup','invalid_nonce'],
             ['GET',true,'valid','communication-setup','post_required'],['POST',false,'valid','communication-setup','forbidden'],['POST',true,'wrong','communication-setup','invalid_nonce'],

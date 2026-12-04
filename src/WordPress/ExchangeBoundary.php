@@ -45,7 +45,14 @@ final class ExchangeBoundary
                 echo '<p role="status">' . esc_html__('Message saved. Empty messages were deleted.', 'h3-mgmt') . '</p>';
             } catch (\Throwable $error) {
                 Services::get()->logger->error('exchange_rejected', $error);
-                echo '<p role="alert">' . esc_html__('The change was rejected. Reload and check access, setup and concurrent edits. Your submitted text is shown below for copying.', 'h3-mgmt') . '</p><pre>' . esc_html(TeamBoundary::value('message')) . '</pre>';
+                $storage = $error instanceof CommunicationException && in_array($error->getMessage(), ['transactional_exchange_storage_required', 'exchange_storage_review_required', 'exchange_setup_required'], true);
+                $message = $storage
+                    ? __('Your message could not be saved because the notice board needs a storage update by an administrator. Your text is shown below for copying.', 'h3-mgmt')
+                    : __('The change was rejected. Reload and check access, setup and concurrent edits. Your submitted text is shown below for copying.', 'h3-mgmt');
+                echo '<p role="alert">' . esc_html($message) . '</p><pre>' . esc_html(TeamBoundary::value('message')) . '</pre>';
+                if ($storage && current_user_can('manage_options')) {
+                    echo '<p><a href="' . esc_url(admin_url('tools.php?page=cor-mgmt-system')) . '">' . esc_html__('Open System status to review and update exchange storage.', 'h3-mgmt') . '</a></p>';
+                }
             }
         }
     }

@@ -9,7 +9,7 @@ function harness(responses, foreign = false, hooks = {}) {
     const controls = [{disabled: false, textContent: 'Set up storage'}, {disabled: false, textContent: 'Other action'}];
     const progress = {hidden: true};
     const progressText = {textContent: ''};
-    const spinner = {hidden: true};
+    const spinner = {hidden: true, style: {}};
     let reloads = 0;
     let listener;
     const panel = {
@@ -45,6 +45,9 @@ test('schema batches send nonce and acknowledgments and stop after verification'
     }
     assert.match(h.output.textContent, /verified/); assert.ok(h.controls.every(item => !item.disabled));
     assert.equal(h.progressText.textContent, 'Processing complete.'); assert.equal(h.spinner.hidden, true);
+    assert.match(h.progress.className, /notice-success/);
+    assert.equal(h.spinner.style.display, 'none');
+    assert.equal(h.spinner.className, 'spinner');
     assert.equal(h.output.attributes['aria-busy'], 'false');
 });
 test('schema error stops automatic processing and restores controls', async () => {
@@ -52,6 +55,26 @@ test('schema error stops automatic processing and restores controls', async () =
     await h.click('step'); assert.equal(h.calls.length, 1); assert.equal(h.output.textContent, 'source_changed');
     assert.ok(h.controls.every(item => !item.disabled));
     assert.match(h.progressText.textContent, /Processing failed/); assert.equal(h.spinner.hidden, true);
+    assert.match(h.progress.className, /notice-error/);
+    assert.doesNotMatch(h.progress.className, /notice-success/);
+    assert.equal(h.spinner.style.display, 'none');
+});
+
+test('exchange conversion sends its own reviewed fingerprint and maintenance confirmations', async () => {
+    const h = harness([
+        {success: true, data: {exchange_fingerprint: 'exchange-review'}},
+        {success: true, data: {fingerprint: 'general-migration-review'}},
+        {success: true, data: {reload: true}},
+    ]);
+    await h.click('exchange-review');
+    await h.click('preflight');
+    await h.click('exchange-convert');
+    const form = h.calls[2].options.body;
+    assert.equal(form.get('exchange_fingerprint'), 'exchange-review');
+    assert.equal(form.get('fingerprint'), 'general-migration-review');
+    assert.equal(form.get('backup'), '1');
+    assert.equal(form.get('quiesced'), '1');
+    assert.equal(h.reloads(), 1);
 });
 test('schema tool refuses foreign origins before sending credentials', async () => {
     const h = harness([], true);
@@ -65,6 +88,9 @@ test('slow setup shows immediate progress and prevents another command until nav
     assert.equal(h.progress.hidden, true); assert.equal(h.calls.length, 0);
     const operation = h.click('participation-setup');
     assert.equal(h.progress.hidden, false); assert.equal(h.spinner.hidden, false);
+    assert.equal(h.progress.className, '');
+    assert.equal(h.spinner.style.display, 'inline-block');
+    assert.equal(h.spinner.className, 'spinner is-active');
     assert.match(h.progressText.textContent, /Please wait/); assert.match(h.controls[0].textContent, /Please wait/);
     assert.equal(h.output.attributes['aria-busy'], 'true'); assert.ok(h.controls.every(item => item.disabled));
     await h.click('results-setup'); assert.equal(h.calls.length, 1);

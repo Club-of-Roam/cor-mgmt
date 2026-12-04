@@ -73,6 +73,37 @@ final class CommunicationCompletionTest extends TestCase
     public function testExchangeNonceHoneypotAndOwnFormAreNative():void{wp_set_current_user($this->users['one']);$_SERVER['REQUEST_METHOD']='POST';$this->rejected('invalid_nonce',fn()=>ExchangeBoundary::submit());$_POST=['cor_mgmt_nonce'=>wp_create_nonce('cor-mgmt-xchange'),'address'=>'bot'];$this->rejected('invalid_nonce',fn()=>ExchangeBoundary::submit());$_POST=[];$_SERVER['REQUEST_METHOD']='GET';$html=ExchangeBoundary::shortcode();self::assertStringContainsString('name="revision"',$html);self::assertStringContainsString('name="message_id"',$html);self::assertStringNotContainsString('avia-',$html);self::assertStringNotContainsString('frontend-form.php',$html);}
     public function testExchangeMessageIsEscapedAndLengthIsBounded():void{$x=$this->exchange();$u=$this->users['one'];$this->rejected('invalid_exchange_message',fn()=>$x->save($u,0,str_repeat('x',10001),$x->context($u)['revision']));$x->save($u,0,'<script>alert(1)</script>',$x->context($u)['revision']);wp_set_current_user($u);$html=ExchangeBoundary::shortcode();self::assertStringNotContainsString('<script>alert(1)</script>',$html);self::assertStringContainsString('&lt;script&gt;',$html);}
     public function testExchangeTransactionalRequirementDoesNotAlterEngine():void{$table=$this->db->table('h3_mgmt_xchange');try{$this->db->execute($this->db->prepare('ALTER TABLE %i ENGINE=MyISAM',$table));$this->rejected('transactional_exchange_storage_required',fn()=>$this->exchange()->save($this->users['one'],0,'Rejected',$this->exchange()->context($this->users['one'])['revision']));self::assertSame('MyISAM',$this->db->scalar($this->db->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table)));}finally{$this->db->execute($this->db->prepare('ALTER TABLE %i ENGINE=InnoDB',$table));}}
+    public function testExchangeFormExplainsLegacyStorageAndSavesAfterControlledConversion(): void
+    {
+        $table = $this->db->table('h3_mgmt_xchange');
+        $user = $this->users['one'];
+        $storage = new \Cor\Mgmt\Infrastructure\WordPress\Schema\ExchangeStorage($this->db);
+        try {
+            $this->db->execute($this->db->prepare('ALTER TABLE %i ENGINE=MyISAM', $table));
+            wp_set_current_user($user);
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $_POST = ['submitted' => '1', 'cor_mgmt_nonce' => wp_create_nonce('cor-mgmt-xchange'), 'message_id' => '0', 'message' => 'Synthetic own notice', 'revision' => $this->exchange()->context($user)['revision']];
+            $html = ExchangeBoundary::shortcode();
+            self::assertStringContainsString('needs a storage update by an administrator', $html);
+            self::assertStringContainsString('Synthetic own notice', $html);
+            self::assertSame([], $this->exchange()->context($user)['row']);
+            self::assertStringNotContainsString('Open System status', $html);
+            wp_set_current_user($this->users['admin']);
+            $_POST['cor_mgmt_nonce'] = wp_create_nonce('cor-mgmt-xchange');
+            self::assertStringContainsString('tools.php?page=cor-mgmt-system', ExchangeBoundary::shortcode());
+            $storage->convert($storage->report()['fingerprint'], true, true);
+            wp_set_current_user($user);
+            $_POST['cor_mgmt_nonce'] = wp_create_nonce('cor-mgmt-xchange');
+            $html = ExchangeBoundary::shortcode();
+            self::assertStringContainsString('Message saved.', $html);
+            self::assertSame('Synthetic own notice', $this->exchange()->context($user)['row']['message']);
+            $_POST = []; $_SERVER['REQUEST_METHOD'] = 'GET';
+            self::assertStringContainsString('Synthetic own notice', ExchangeBoundary::shortcode());
+        } finally {
+            $this->db->execute($this->db->prepare('ALTER TABLE %i ENGINE=InnoDB', $table));
+            delete_option('cor_mgmt_exchange_engine');
+        }
+    }
     public function testQueueAndDeliveryBatchesAreBounded():void
     {
         $id=$this->create();$context=$this->manager()->context($id,$this->users['admin']);$row=$context['rows'][0];

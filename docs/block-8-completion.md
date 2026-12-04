@@ -1,5 +1,15 @@
 # Block 8 – Rundmails, Börse und technische Abnahme
 
+## Kontrollierte Börsenumstellung im Systemstatus (2026-12-04)
+
+Auf Benutzerwunsch steht die InnoDB-Umstellung auf derselben Systemstatus-Seite wie die bisherigen Einrichtungs-/Migrationswerkzeuge bereit. Unter HitchMate XChange storage zuerst Review exchange storage (read only) verwenden. Der Bericht enthält nur Engine, Zeilenzahl und einen Prüfstand, keine Nachrichtentexte oder Kontaktdaten. Convert exchange storage to InnoDB and verify verlangt Administratorrecht, POST/Nonce, aktuelle Vorprüfung sowie die tatsächlichen Bestätigungen für wiederherstellbare Sicherung und während der Wartung gestoppte Schreibzugriffe. Das Werkzeug erstellt selbst keine Datenbanksicherung; die Sicherung und das Stoppen externer Writer sind vom Betreiber vorab durchzuführen.
+
+ExchangeStorage führt ausschließlich die Engine-Änderung der bestehenden Börsentabelle unter der gemeinsamen Plugin-Sperre aus. Ein persistenter Kontrollpunkt wird vor dem DDL gespeichert. Vollständige Inhaltsprüfsumme, Anzahl, Spalten, Indizes und Auto-Increment-Stand werden anschließend verglichen; Zeilen werden in 100er-Portionen gelesen. IDs, Texte und Zeitwerte werden nicht fachlich verändert. Zeichensatz, Sortierung und historische Daten bleiben erhalten. Keine Umstellung bei normalen Seitenaufrufen oder Aktivierung. DDL ist nicht transaktional rückrollbar; ein Fehler beziehungsweise Abbruch lässt den Kontrollpunkt zur Nachprüfung bestehen und blockiert die nativen Börsenwriter. Nach erneuter Vorprüfung und Wartungsbestätigung kann eine unveränderte unterbrochene Umstellung verifiziert beziehungsweise fortgesetzt werden. Abweichungen erfordern Prüfung und gegebenenfalls Wiederherstellung aus der Sicherung, keinen automatischen Datenrückschritt.
+
+Nach erfolgreicher Umstellung und Neuladen bestätigt der Systemstatus InnoDB. Teilnehmer erhalten bei fehlendem Speicherabgleich eine verständliche Meldung mit erhaltenem Text; Administratoren zusätzlich den Link zum Systemstatus. Die allgemeine Backend-Menüreorganisation und Bedienhilfe UI-64/UI-65 bleiben getrennte Aufgaben. Die bestehende Abnahmetabelle wurde nicht automatisch konvertiert; Bedienung der neuen Aktion und erneuter Speichertest bleiben gemeinsam offen.
+
+Implementierung: [ExchangeStorage](../src/Infrastructure/WordPress/Schema/ExchangeStorage.php), [Systemstatus-Aktionen](../src/WordPress/SchemaTools.php). Synthetische Regressionen prüfen Wartungsbestätigungen, POST/Rechte/Nonce, veraltete Vorprüfung, Datenerhalt, Wiederholung, Wiederaufnahme und blockierte Writer bei ungeprüftem Kontrollpunkt sowie das vollständige Teilnehmerformular vor und nach Konvertierung. Tatsächliche Prüfergebnisse stehen in verification.md.
+
 Stand: 2026-11-08. Ergänzt die bereits implementierten [Eventvorlagen](block-8-templates.md), [Queue](block-8-queue.md) sowie [Teamauslöser und Verwaltung](block-8-delivery.md). Die unabhängig umsetzbaren Kommunikations-/Börsenarbeiten sind hier beschrieben. Prüfergebnisse und tatsächlich verbleibende Abnahmen stehen in [verification.md](verification.md).
 
 ## Manueller Versand

@@ -76,7 +76,7 @@
     "src/Infrastructure/WordPress/DonationAdministration.php": "4d0a537bcc4726afd96e46837086938e2a20ca683d421faf83ee644f5e47c89c",
     "src/Infrastructure/WordPress/DonationAudit.php": "54784ff77b7011ac433e34def003a995f2dc6d62f7c83244af7dd6e076808e95",
     "src/Infrastructure/WordPress/DonationLedger.php": "55dcd5b8bde10ca6897ee786de67c03fae25346f6d5ea1371b0353b31ac0cdc3",
-    "src/Infrastructure/WordPress/Exchange.php": "dcd031507557c1f42dd245653dc4bf07c2d613508340627abac51be7f9204855",
+    "src/Infrastructure/WordPress/Exchange.php": "17873a3afe0fa08fc6fd7b545aacf76fc9bee596f7dee1c22aa3e041cb6b470c",
     "src/Infrastructure/WordPress/LegacyEventStore.php": "7da46e68e5ac69bd1d87336d2565f473b09c0a979c7bf15705cbe7122ca218fb",
     "src/Infrastructure/WordPress/MailQueue.php": "2b2c8c8ff7b546344713fc6e6d61541ded8bb0f7f7bc54c6901946d814a5af4e",
     "src/Infrastructure/WordPress/MailQueueManagement.php": "36fa0b3ddb20200950dc18e8d621fb11dd403374688d416536075e69684c8c19",
@@ -92,6 +92,7 @@
     "src/Infrastructure/WordPress/Schema/Database.php": "303f4e86d500efbdec539dc3121c81c19265cf5e0102fb22638948cd319afe25",
     "src/Infrastructure/WordPress/Schema/DonationSchema.php": "117afb451b7f32fd008030327008bfada3adabfd9d6e1004864999af82ae66ff",
     "src/Infrastructure/WordPress/Schema/ExchangeSchema.php": "f38847db98fbdfe8dae530c62ce12c1e4b6712b76121018880a8886b04e19dfc",
+    "src/Infrastructure/WordPress/Schema/ExchangeStorage.php": "129235dbc81d7993bfd811406783e84aaa7f3634df225c3d722648863f50ca9d",
     "src/Infrastructure/WordPress/Schema/Inspector.php": "358c84f7e5257b409de54329563b303e43984e76ce4e10ceefcafb364c583c36",
     "src/Infrastructure/WordPress/Schema/Installer.php": "d532e55f8c6a29989b6b36dae2fceeb6ffe1bdfd1ae36a9bfe3cba5a7f32aef4",
     "src/Infrastructure/WordPress/Schema/MailQueueSchema.php": "5cafb2a8f43f8945a17e8dd3b38cab067185c5633695e9a6a216964d2dbb19ee",
@@ -121,13 +122,13 @@
     "src/WordPress/EventForm.php": "9b404672537fa5e5c4f9efaea7ca1b8549a31654fd7bcfaa86e5bd261904b3df",
     "src/WordPress/EventList.php": "ebb5ca3c433661bcb495cb2b369b2c391f3b19067626fb43e6a25200ee6f9c6b",
     "src/WordPress/EventPageView.php": "1856c90ca72a972bd7cbdda2158496ab7ec9843f9a246e119328b698b913ba94",
-    "src/WordPress/ExchangeBoundary.php": "1c519b999336432dcc3c9f333e50c16f55c166558ae8453bf385593eecd17025",
+    "src/WordPress/ExchangeBoundary.php": "d378f8956b4aa8c5c63b1cc54f68b6dd9b8d60632c3077150180bff3437730b2",
     "src/WordPress/Lifecycle.php": "d96faa6463991d97a5c46342f53d30e9109650e8be71d3aaf1200f012888b19d",
     "src/WordPress/MailQueueAdmin.php": "e5937c9dfd14adfb7e7eb4ae47d63cc2b6feef22c3c2b23dac65e94a4d6a6e06",
     "src/WordPress/ProfileAvatar.php": "38a400102fd08abcd41e541b04de4310f4353c209bcae403187879ce90e01e3d",
     "src/WordPress/ResultBoundary.php": "432f6ed86f44420c118a4db0de1ba1ba21aaccc614c9edd268b05e8e69a32ecd",
     "src/WordPress/ResultFrontend.php": "ab06203cbc3ffc9a2d50785039113b9ef6db9526d2d34d702356ff2378ab32b3",
-    "src/WordPress/SchemaTools.php": "d0a5025453c949d7afbcafa057db50bde9a3ce264f5f594ac87ba1f586b2811f",
+    "src/WordPress/SchemaTools.php": "d3cd20bc54e83b8367cffeb4e8a7ded219784bf5444f7058c85bcf2120883c78",
     "src/WordPress/Services.php": "8e37ba4167038976f4b9cc62150f193dde32a03f3f11505da2d663be9ed2b9ea",
     "src/WordPress/SitePages.php": "a7322f70e4d6d07ac4f93e9497fa01f227f7d6939fd13e2f13da296e2e6f4a15",
     "src/WordPress/TeamAdmin.php": "23873f233536e60b166c8152c440cf7ee516ff520b461400ecbe88c987dabac0",
@@ -907,7 +908,7 @@
     {
       "file": "src/WordPress/ExchangeBoundary.php",
       "method": "shortcode",
-      "line": 52,
+      "line": 59,
       "fields": [
         "GET:exchange_page"
       ],
@@ -916,7 +917,7 @@
     {
       "file": "src/WordPress/ExchangeBoundary.php",
       "method": "page",
-      "line": 92,
+      "line": 99,
       "fields": [
         "GET:exchange_page"
       ],
@@ -970,6 +971,7 @@
       "line": 27,
       "fields": [
         "POST:backup",
+        "POST:exchange_fingerprint",
         "POST:fingerprint",
         "POST:nonce",
         "POST:operation",

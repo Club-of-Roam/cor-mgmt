@@ -6,14 +6,20 @@
     const progress = panel.querySelector('[data-progress]');
     const progressText = panel.querySelector('[data-progress-text]');
     const spinner = panel.querySelector('[data-spinner]');
-    const report = (message, processing) => {
+    const report = (message, processing, failed = false) => {
         if (progress && progressText) {
             progress.hidden = false;
+            progress.className = processing ? '' : `notice ${failed ? 'notice-error' : 'notice-success'} inline`;
             progressText.textContent = message;
         }
-        if (spinner) spinner.hidden = !processing;
+        if (spinner) {
+            spinner.hidden = !processing;
+            spinner.className = processing ? 'spinner is-active' : 'spinner';
+            spinner.style.display = processing ? 'inline-block' : 'none';
+        }
     };
     let fingerprint = '';
+    let exchangeFingerprint = '';
     let busy = false;
     const request = async (operation, run = '') => {
         const url = new URL(panel.dataset.url, window.location.href);
@@ -24,6 +30,7 @@
         form.set('operation', operation);
         form.set('run_id', run);
         form.set('fingerprint', fingerprint);
+        form.set('exchange_fingerprint', exchangeFingerprint);
         form.set('backup', panel.querySelector('[data-backup]')?.checked ? '1' : '0');
         form.set('quiesced', panel.querySelector('[data-quiesced]')?.checked ? '1' : '0');
         const response = await fetch(url.href, {method: 'POST', credentials: 'same-origin', body: form});
@@ -48,6 +55,7 @@
         try {
             let result = await request(button.dataset.operation, button.dataset.run || '');
             if (result.fingerprint) fingerprint = result.fingerprint;
+            if (result.exchange_fingerprint) exchangeFingerprint = result.exchange_fingerprint;
             if (result.reload) {
                 reloading = true;
                 report(panel.dataset.reloadText || 'Processing complete. Reloading the page...', true);
@@ -61,7 +69,7 @@
         } catch (error) {
             reloading = false;
             output.textContent = error.message;
-            report(panel.dataset.errorText || 'Processing failed. Please review the message below.', false);
+            report(panel.dataset.errorText || 'Processing failed. Please review the message below.', false, true);
         } finally {
             if (!reloading) {
                 busy = false;
