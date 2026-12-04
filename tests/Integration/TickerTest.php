@@ -405,6 +405,24 @@ final class TickerTest extends TestCase
         $this->expectExceptionMessage('ambiguous_ticker_team');
         TickerBoundary::manager()->create($this->actor, 9909, 'text', 'Must not select an arbitrary team', '', 0, 0, str_repeat('4', 32));
     }
+
+    public function testDisabledDisplayNoticeIsNotShownWithAnEnabledTicker(): void
+    {
+        global $wpdb;
+        $this->native();
+        $notice = 'Synthetic ticker not started notice';
+        $wpdb->update($wpdb->prefix . 'h3_mgmt_races', ['information_text' => wp_json_encode(['27en' => $notice, '27de' => $notice])], ['id' => 9909]);
+        $html = do_shortcode('[h3-liveticker race="9909" show_warning="1"]');
+        self::assertStringNotContainsString($notice, $html);
+        $wpdb->update($wpdb->prefix . 'h3_mgmt_races', ['setting' => '{"status":1,"liveticker_front":0}'], ['id' => 9909]);
+        $html = do_shortcode('[h3-liveticker race="9909" show_warning="1"]');
+        self::assertStringContainsString($notice, $html);
+        $html = do_shortcode('[h3-liveticker race="9909" show_warning="0"]');
+        self::assertStringNotContainsString($notice, $html);
+        self::assertStringContainsString('Ticker display is disabled', $html);
+        $wpdb->update($wpdb->prefix . 'h3_mgmt_races', ['information_text' => wp_json_encode(['27en' => '', '27de' => ''])], ['id' => 9909]);
+        self::assertStringContainsString('Ticker display is disabled', do_shortcode('[h3-liveticker race="9909" show_warning="1"]'));
+    }
     public function testLegacyQueryContextCannotOverrideAnExplicitEvent(): void
     {
         $_GET = ['ticker_race'=>'9909'];

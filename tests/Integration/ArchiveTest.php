@@ -126,4 +126,19 @@ final class ArchiveTest extends TestCase
         $id=$this->ready();update_user_meta($this->user,'city','Changed after verification');
         $this->rejects('archive_content_changed',fn()=>$this->archive->complete($id));self::assertSame('',$this->archive->published(880191));self::assertSame('ready',$this->archive->run($id)['state']);
     }
+
+    public function testEnabledArchivedTickerDoesNotDisplayPrestartNotice(): void
+    {
+        $notice = "Sorry, the Liveticker hasn't started yet!";
+        $this->db->wpdb->update($this->db->table('h3_mgmt_races'), ['information_text' => wp_json_encode(['27en' => $notice, '27de' => $notice])], ['id' => 880191]);
+        $id = $this->ready();
+        $this->archive->complete($id);
+        $this->db->wpdb->update($this->db->table('h3_mgmt_races'), ['setting' => '{"status":4,"liveticker":0,"liveticker_front":0}'], ['id' => 880191]);
+        $html = do_shortcode('[h3-liveticker race="880191" show_warning="1"]');
+        self::assertStringContainsString('Frozen post', $html);
+        self::assertStringNotContainsString($notice, $html);
+        self::assertStringNotContainsString('Ticker display is disabled', $html);
+        self::assertStringNotContainsString('Write a comment', $html);
+        self::assertStringNotContainsString('name="ticker_kind"', $html);
+    }
 }

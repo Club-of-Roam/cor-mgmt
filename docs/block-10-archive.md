@@ -1,5 +1,7 @@
 # Block 10: Archiv und aktive Speicherumschaltung
 
+Bedienungsziel 2.0 / UI-68, 2026-12-04: Der reguläre Rennabschluss soll direkt aus der Eventverwaltung durch Archivieren beziehungsweise Auswahl von Archiv mit verständlicher Warnung erreichbar werden. Die unten beschriebene aktuelle mehrstufige Werkzeugbedienung wird dafür intern orchestriert: Kopieren, Prüfen und Veröffentlichen erfolgen mit Fortschritt und Wiederaufnahme im Eventkontext, ohne manuelle Event-/Snapshot-IDs. Phase 4 bleibt an den verifizierten Archivabschluss gebunden. Einmaliger Bestandsumstieg UI-66 bleibt getrennt; vorhandener Stand und Abnahme sind hiermit nicht als bereits umgebaut erklärt.
+
 Stand 2026-11-12. Technische Umsetzung; keine Produktions- oder Releasefreigabe. Aktuelle Prüfbelege stehen in [verification.md](verification.md).
 
 ## Umfang

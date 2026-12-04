@@ -136,7 +136,7 @@
     "src/WordPress/TeamFrontend.php": "dcb42a7d16c14a5690008b0514d94d11bac39055c48d662b80fb2b5c7f0823f2",
     "src/WordPress/TeamPortal.php": "cf9bdaeb89eba9b05e4690b84561591c153891e6b3b68bcfaf5ca71ab86b6de8",
     "src/WordPress/TeamRequirementsView.php": "34d4093b3e0f42d008a124de22de1dc6569c0a17e0bf4ba6402db0ae17cb79eb",
-    "src/WordPress/TickerBoundary.php": "cccd5ca697cb64afbacb3bba4d5807ffe827b3676e8894699fb121c7268ecac7",
+    "src/WordPress/TickerBoundary.php": "2df94a46ceffe4d005ce8c20321aa50319055569e6e76a1df17bda661496e9c5",
     "templates/admin-custom-fields.php": "274ffcc1413d2d14bb40baa52cb1211008d2022993cfdc344b4c8b70c143d4d5",
     "templates/admin-profile.php": "46c14eafd1b131259b8ad1847522394053e48240275a8e5af81645d5cda19659",
     "templates/class-h3-mgmt-admin-form.php": "1518a77d556894ffcbd80e3c8ed505c3160cf62b0253b50df43f83dc92d15bf0",
@@ -1155,7 +1155,7 @@
     {
       "file": "src/WordPress/TickerBoundary.php",
       "method": "queryRace",
-      "line": 474,
+      "line": 478,
       "fields": [
         "GET:race",
         "POST:race"
@@ -1165,7 +1165,7 @@
     {
       "file": "src/WordPress/TickerBoundary.php",
       "method": "page",
-      "line": 491,
+      "line": 495,
       "fields": [
         "GET:ticker_page"
       ],

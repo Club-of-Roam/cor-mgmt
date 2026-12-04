@@ -375,7 +375,14 @@ final class TickerBoundary
         try {
             $settings = self::settings($race);
             if (empty($settings['liveticker_front'])) {
-                echo '<p>' . esc_html__('Ticker display is disabled for this event.', 'h3-mgmt') . '</p>';
+                $notice = __('Ticker display is disabled for this event.', 'h3-mgmt');
+                if (!empty($attributes['show_warning'])) {
+                    $configured = self::notice($race, 27);
+                    if (trim(wp_strip_all_tags($configured)) !== '') {
+                        $notice = $configured;
+                    }
+                }
+                echo '<div>' . wp_kses_post($notice) . '</div>';
             } else {
                 if (!empty($attributes['show_nav']) && ($attributes['route'] ?? 'all') === 'all') {
                     global $wpdb;
@@ -391,9 +398,6 @@ final class TickerBoundary
                         echo '<option value="' . esc_attr((string) $item['id']) . '" ' . selected($route, (int) $item['id'], false) . '>' . esc_html($item['name']) . '</option>';
                     }
                     echo '</select></label><button>' . esc_html__('Filter', 'h3-mgmt') . '</button></form>';
-                }
-                if (!empty($attributes['show_warning'])) {
-                    echo '<div>' . wp_kses_post(self::notice($race, 27)) . '</div>';
                 }
                 $rows = self::manager()->feed($race, $team, $route, $page, $limit, false, 0, 0, $map ? 'location' : '');
                 if ($map) {
