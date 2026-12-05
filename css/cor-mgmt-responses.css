@@ -1,5 +1,7 @@
 .cor-response-loading {
-  display: inline-flex;
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
   align-items: center;
   gap: .65rem;
   padding: .75rem 1rem;

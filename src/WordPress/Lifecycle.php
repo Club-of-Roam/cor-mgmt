@@ -28,7 +28,10 @@ final class Lifecycle
 
     public static function register(string $plugin): void
     {
+        AdminNavigation::register();
+        AdminAssets::register();
         SchemaTools::register();
+        UpgradeAssistant::register();
         DonationAdmin::register();
         CommunicationAdmin::register();
         MailQueueAdmin::register();
@@ -39,7 +42,10 @@ final class Lifecycle
         TeamPortal::register();
         SitePages::register();
         EventPageView::register();
+        PublicTeams::register();
+        PublicRanking::register();
         ArchiveBoundary::register();
+        EventArchive::register();
         ProfileAvatar::register();
         ResultBoundary::register();
         register_activation_hook($plugin, [self::class, 'activationHook']);
@@ -47,7 +53,7 @@ final class Lifecycle
         add_action('admin_notices', [self::class, 'notice']);
         add_action('admin_menu', static function (): void {
 
-            add_management_page(__('cor-mgmt system status', 'h3-mgmt'), __('cor-mgmt system status', 'h3-mgmt'), 'manage_options', 'cor-mgmt-system', [self::class, 'page']);
+            \Cor\Mgmt\WordPress\AdminNavigation::managementPage(__('cor-mgmt system status', 'h3-mgmt'), __('cor-mgmt system status', 'h3-mgmt'), 'manage_options', 'cor-mgmt-system', [self::class, 'page']);
         });
     }
 
@@ -184,6 +190,7 @@ final class Lifecycle
         if ($status !== InstallationStatus::Ready) {
             echo '<p>' . esc_html__('Use the database tools below. Unrecognized existing data requires review; it is never overwritten.', 'h3-mgmt') . '</p>';
         }
+        UpgradeAssistant::render();
         SchemaTools::render($status);
         echo '</div>';
     }

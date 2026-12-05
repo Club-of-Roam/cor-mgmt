@@ -137,7 +137,14 @@ final class DonationAdministration
                     if (!in_array($field, ['display_name','message','owner_link','var_show','owner_pic'], true) || ($row['type'] !== 'owner' && str_starts_with($field, 'owner_'))) {
                         throw new DonationException('invalid_field');
                     }
-                    if (($field === 'owner_pic' && $value !== '') || ($field === 'var_show' && !in_array($value, ['0','1'], true))) {
+                    if ($field === 'owner_pic') {
+                        try {
+                            $value = ImageReference::selection($value, $row['owner_pic'] ?? '');
+                        } catch (\RuntimeException) {
+                            throw new DonationException('invalid_input');
+                        }
+                    }
+                    if ($field === 'var_show' && !in_array($value, ['0','1'], true)) {
                         throw new DonationException('invalid_input');
                     }
                     $clean = match ($field) {

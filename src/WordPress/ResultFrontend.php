@@ -10,11 +10,21 @@ use Cor\Mgmt\Application\Results\ResultException;
 /** Native controls and versioned display; the legacy renderer remains responsible for history. */
 final class ResultFrontend
 {
-    public static function control(): string
+    /** Old numeric 99 remains disqualified unless explicitly marked as a regular placement.
+     * @param array<string,string|null> $entry
+     */
+    public static function isDisqualified(array $entry): bool
+    {
+        $rules = json_decode($entry['rules'] ?? '{}', true);
+        return (int) ($entry['rank_value'] ?? 0) === 99 && (!is_array($rules) || ($rules['placement_kind'] ?? '') !== 'regular');
+    }
+
+    /** @param array<string,mixed> $attributes */
+    public static function control(array $attributes = []): string
     {
         global $h3_mgmt_races;
         try {
-            $race = (int) $h3_mgmt_races->get_active_race();
+            $race = ($attributes['race'] ?? 'active') === 'active' ? (int) $h3_mgmt_races->get_active_race() : \H3_MGMT_Security::id($attributes['race']);
             $routes = array_values(array_filter(ResultBoundary::repository()->routes($race), static fn (array $row): bool => is_user_logged_in() && (\H3_MGMT_Security::assigned_route((int) $row['id']) || \H3_MGMT_Security::can_object('races', 'edit', $race))));
             if ($routes === []) {
                 throw new ResultException('not_permitted');
@@ -71,6 +81,7 @@ final class ResultFrontend
                 $html .= '<input type="hidden" name="' . esc_attr($name) . '" value="' . esc_attr($value) . '">';
             }
             $count = 0;
+            $eligible = count(array_filter($context->teams, static fn (array $team): bool => (int) $team['complete'] === 1));
             foreach ($context->teams as $team) {
                 if ((int) $team['complete'] !== 1) {
                     continue;
@@ -84,9 +95,20 @@ final class ResultFrontend
                     }
                 }
                 $html .= '<fieldset><legend>' . esc_html($team['team_name'] ?? '') . '</legend><label for="cor-rank-' . esc_attr((string) $id) . '">' . esc_html__('Placement', 'h3-mgmt') . '</label><select id="cor-rank-' . esc_attr((string) $id) . '" name="rank-' . esc_attr((string) $id) . '">';
-                foreach (Scoring::PLACEMENTS as $rank => $_) {
-                    $label = $rank === 99 ? __('Disqualified', 'h3-mgmt') : ($rank === 0 ? __('No placement', 'h3-mgmt') : (string) $rank);
-                    $html .= '<option value="' . esc_attr((string) $rank) . '"' . selected((string) ($old['rank_value'] ?? '0'), (string) $rank, false) . '>' . esc_html($label) . '</option>';
+                $choices = ['0' => __('No placement', 'h3-mgmt')];
+                foreach (range(1, min(Scoring::MAX_RANK, max(1, $eligible))) as $rank) {
+                    $choices[$rank === 99 ? 'place-99' : (string) $rank] = (string) $rank;
+                }
+                $previous = (int) ($old['rank_value'] ?? 0);
+                $previousValue = $previous === 99 && !self::isDisqualified($old) ? 'place-99' : (string) $previous;
+                if ($previous > $eligible && $previous <= Scoring::MAX_RANK && $previous !== 99) {
+                    $choices[(string) $previous] = (string) $previous;
+                } elseif ($previousValue === 'place-99') {
+                    $choices['place-99'] = '99';
+                }
+                $choices['99'] = __('Disqualified', 'h3-mgmt');
+                foreach ($choices as $value => $label) {
+                    $html .= '<option value="' . esc_attr((string) $value) . '"' . selected($previousValue, (string) $value, false) . '>' . esc_html($label) . '</option>';
                 }
                 $html .= '</select>';
                 foreach (['one_extra' => ['one_extra_point', 'extra_one'], 'amount_extra' => ['amount_extra_point', 'extra_fixed']] as $name => [$switch, $column]) {
@@ -215,7 +237,7 @@ final class ResultFrontend
                     $rank = (int) ($entry['rank_value'] ?? 0);
                     $base = Scoring::PLACEMENTS[$rank] ?? 0;
                     $bonus = (int) ($entry['points'] ?? 0) - $base;
-                    $text = $rank === 99 ? __('Disqualified', 'h3-mgmt') : (string) $base;
+                    $text = self::isDisqualified($entry) ? __('Disqualified', 'h3-mgmt') : (string) $base;
                     if ($bonus) {
                         $text .= ' (+' . $bonus . ')';
                     }

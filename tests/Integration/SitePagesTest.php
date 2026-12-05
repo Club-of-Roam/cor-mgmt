@@ -47,7 +47,7 @@ final class SitePagesTest extends TestCase
         $fallback=TeamPortal::url(880081);self::assertStringContainsString('admin-post.php',$fallback);
         $id=SitePages::submit();$this->posts[]=$id;
         self::assertSame('draft',get_post_status($id));self::assertSame(SitePages::content(880081,'team'),get_post($id)->post_content);
-        self::assertSame('Event 880081: Team Dashboard', get_post($id)->post_title);
+        self::assertSame('Synthetic page setup: Team Dashboard', get_post($id)->post_title);
         wp_update_post(['ID' => $id, 'post_title' => 'Reviewed title']);
         self::assertSame($id,SitePages::submit());self::assertSame('Reviewed title', get_post($id)->post_title);self::assertSame($fallback,TeamPortal::url(880081));
         wp_update_post(['ID'=>$id,'post_status'=>'publish']);self::assertSame(get_permalink($id),TeamPortal::url(880081));
@@ -92,8 +92,8 @@ final class SitePagesTest extends TestCase
         $document = new \DOMDocument();
         $document->loadHTML('<meta charset="utf-8">' . $html, LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($document);
-        self::assertSame(6, $xpath->query('//form[input[@name="kind"] and not(.//select[@name="page_id"])]')->length);
-        self::assertSame(6, $xpath->query('//form//select[@name="page_id" and @required]')->length);
+        self::assertSame(8, $xpath->query('//form[input[@name="kind"] and not(.//select[@name="page_id"])]')->length);
+        self::assertSame(8, $xpath->query('//form//select[@name="page_id" and @required]')->length);
         foreach (['Team Dashboard', 'Teams Overview', 'Results and Rankings', 'Live Ticker', 'Ticker Map', 'Donations'] as $label) {
             self::assertStringContainsString('<h3>' . $label . '</h3>', $html);
         }
@@ -150,7 +150,7 @@ final class SitePagesTest extends TestCase
         self::assertSame(site_url('/donations/'), SitePages::url(880081, 'donations'));
         $_POST['kind'] = 'donations';
         $donationPage = SitePages::submit(); $this->posts[] = $donationPage;
-        self::assertSame('Event 880081: Donations', get_post($donationPage)->post_title);
+        self::assertSame('Synthetic page setup: Donations', get_post($donationPage)->post_title);
         self::assertSame('[h3-sponsoring-form race="880081"]', get_post($donationPage)->post_content);
         self::assertSame(site_url('/donations/'), SitePages::url(880081, 'donations'));
         $_POST['kind'] = 'teams';

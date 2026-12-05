@@ -60,12 +60,12 @@ final class ResultConcurrencyTest extends TestCase
     }
     public function testConcurrentSubmissionsHaveOneWinnerWithoutMixedRows(): void
     {
-        $results=$this->runWorkers([['mode'=>'0','user'=>$this->base+1,'value'=>'1'],['mode'=>'1','user'=>$this->base+1,'value'=>'3']]);
+        $results=$this->runWorkers([['mode'=>'0','user'=>$this->base+1,'value'=>'1'],['mode'=>'1','user'=>$this->base+1,'value'=>'2']]);
         self::assertCount(1,array_filter($results,static fn(array $result):bool=>$result['success']===true));
         $loser=$results[0]['success']?1:0;self::assertContains($results[$loser]['code'],['migration_locked','stale_results']);
         $rows=$this->db->rows($this->db->prepare('SELECT * FROM %i WHERE race_id=%d ORDER BY team_id',$this->db->table('cor_mgmt_results'),$this->base));
         self::assertCount(2,$rows);self::assertSame('17',$rows[1]['points']);
-        $winner=$loser===0?1:0;self::assertSame($winner===0?'20':'14',$rows[0]['points']);
+        $winner=$loser===0?1:0;self::assertSame($winner===0?'20':'17',$rows[0]['points']);
         self::assertSame('1',$this->db->scalar($this->db->prepare('SELECT COUNT(*) FROM %i WHERE race_id=%d',$this->db->table('cor_mgmt_result_history'),$this->base)));
     }
 }

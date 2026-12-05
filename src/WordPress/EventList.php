@@ -99,12 +99,15 @@ final class EventList
             echo '<button class="button" type="submit">' . esc_html__('Filter', 'h3-mgmt') . '</button></form>';
         }
         $bulk = $type !== 'race';
-        echo '<table class="widefat striped"><caption class="screen-reader-text">' . esc_html($title) . '</caption><thead><tr><th scope="col">ID</th>';
-        foreach ($columns as $key => $label) {
-            echo '<th scope="col"><a href="' . esc_url(add_query_arg(['orderby' => $key, 'order' => $sort === $key && $order === 'ASC' ? 'DESC' : 'ASC'] + $filters, $base)) . '">' . esc_html($label) . '</a></th>';
+        if ($bulk) {
+            echo '<p class="cor-bulk-actions"><button class="button" type="submit" form="cor-event-bulk" data-confirm="' . esc_attr__('Really delete the selected records?', 'h3-mgmt') . '">' . esc_html__('Delete selected', 'h3-mgmt') . '</button></p>';
         }
+        echo '<div class="cor-table-scroll" tabindex="0" role="region" aria-label="' . esc_attr($title) . '"><table class="widefat striped"><caption class="screen-reader-text">' . esc_html($title) . '</caption><thead><tr><th scope="col">ID</th>';
         if ($bulk) {
             echo '<th scope="col">' . esc_html__('Select', 'h3-mgmt') . '</th>';
+        }
+        foreach ($columns as $key => $label) {
+            echo '<th scope="col"><a href="' . esc_url(add_query_arg(['orderby' => $key, 'order' => $sort === $key && $order === 'ASC' ? 'DESC' : 'ASC'] + $filters, $base)) . '">' . esc_html($label) . '</a></th>';
         }
         echo '<th scope="col">' . esc_html__('Actions', 'h3-mgmt') . '</th></tr></thead><tbody>';
         foreach ($rows as $row) {
@@ -112,10 +115,28 @@ final class EventList
             $parent = $type === 'race' ? $id : (int) $row['race_id'];
             $phase = \H3_MGMT_Security::phase($parent);
             echo '<tr><th scope="row">' . esc_html((string) $id) . '</th>';
+            if ($bulk) {
+                echo '<td>';
+                if ($phase === 0 && \H3_MGMT_Security::can_object($type . 's', 'delete', $id)) {
+                    /* translators: %d: record identifier. */
+                    echo '<input type="checkbox" name="bulk[]" form="cor-event-bulk" value="' . esc_attr((string) $id) . '" aria-label="' . esc_attr(sprintf(__('Select record %d', 'h3-mgmt'), $id)) . '">';
+                }
+                echo '</td>';
+            }
             foreach ($columns as $key => $label) {
                 $value = (string) ($row[$key] ?? '');
                 if ($key === 'status') {
                     $value = self::phaseLabel($phase);
+                    if ($phase < 4 && \H3_MGMT_Security::can_object('races', 'edit', $id)) {
+                        echo '<td><form method="post" action="' . esc_url($base) . '">';
+                        wp_nonce_field(\H3_MGMT_Security::admin_nonce('races'), 'cor_mgmt_nonce', false);
+                        echo '<input type="hidden" name="todo" value="phase"><input type="hidden" name="id" value="' . esc_attr((string) $id) . '"><input type="hidden" name="cor_event_revision" value="' . esc_attr(EventAdmin::editor()->revision('race', $id)) . '"><label class="screen-reader-text" for="cor-phase-' . esc_attr((string) $id) . '">' . esc_html__('Phase', 'h3-mgmt') . '</label><select name="status" id="cor-phase-' . esc_attr((string) $id) . '">';
+                        foreach (range(0, 3) as $choice) {
+                            echo '<option value="' . esc_attr((string) $choice) . '"' . selected($phase, $choice, false) . '>' . esc_html(self::phaseLabel($choice)) . '</option>';
+                        }
+                        echo '</select><button class="button" type="submit">' . esc_html__('Save phase', 'h3-mgmt') . '</button></form></td>';
+                        continue;
+                    }
                 } elseif ($key === 'race_id') {
                     $value = $names[(int) $value] ?? $value;
                 } elseif ($key === 'route_id') {
@@ -133,18 +154,19 @@ final class EventList
                 }
                 echo '<td>' . esc_html($value) . '</td>';
             }
-            if ($bulk) {
-                echo '<td>';
-                if ($phase === 0 && \H3_MGMT_Security::can_object($type . 's', 'delete', $id)) {
-                    /* translators: %d: record identifier. */
-                    echo '<input type="checkbox" name="bulk[]" form="cor-event-bulk" value="' . esc_attr((string) $id) . '" aria-label="' . esc_attr(sprintf(__('Select record %d', 'h3-mgmt'), $id)) . '">';
-                }
-                echo '</td>';
-            }
             echo '<td><a href="' . esc_url(add_query_arg(['todo' => 'edit', 'id' => $id], $base)) . '">' . esc_html__('View / edit', 'h3-mgmt') . '</a>';
+            if ($type === 'race' && $phase === 3 && current_user_can('manage_options') && \H3_MGMT_Security::can_object('races', 'edit', $id)) {
+                echo ' <a class="button" href="' . esc_url(add_query_arg(['todo' => 'edit', 'id' => $id], $base) . '#cor-event-archive') . '">' . esc_html__('Archive event', 'h3-mgmt') . '</a>';
+            }
             if ($phase >= 0 && $phase < 4 && \H3_MGMT_Security::can_object($type . 's', 'edit', $id)) {
                 if ($type === 'race') {
                     self::action($base, $type, $id, 'active', __('Make active', 'h3-mgmt'));
+                    $settings = json_decode((string) ($row['setting'] ?? '{}'), true);
+                    foreach (['donation' => __('Donations', 'h3-mgmt'), 'liveticker' => __('Ticker submissions', 'h3-mgmt'), 'liveticker-front' => __('Ticker display', 'h3-mgmt')] as $flag => $label) {
+                        $enabled = !empty($settings[str_replace('-', '_', $flag)]);
+                        /* translators: %s: event feature name. */
+                        self::action($base, $type, $id, $flag . ($enabled ? '-unset' : '-set'), sprintf($enabled ? __('Disable %s', 'h3-mgmt') : __('Enable %s', 'h3-mgmt'), $label));
+                    }
                 }
                 if ($phase === 0 && \H3_MGMT_Security::can_object($type . 's', 'delete', $id)) {
                     self::action($base, $type, $id, 'delete', __('Delete', 'h3-mgmt'));
@@ -155,7 +177,7 @@ final class EventList
         if (!$rows) {
             echo '<tr><td colspan="' . esc_attr((string) (count($columns) + 2 + ($bulk ? 1 : 0))) . '">' . esc_html__('No records found.', 'h3-mgmt') . '</td></tr>';
         }
-        echo '</tbody></table><nav aria-label="' . esc_attr__('Table pages', 'h3-mgmt') . '"><p>';
+        echo '</tbody></table></div><nav aria-label="' . esc_attr__('Table pages', 'h3-mgmt') . '"><p>';
         /* translators: 1: current page, 2: total pages, 3: total records. */
         echo esc_html(sprintf(__('Page %1$d of %2$d (%3$d records)', 'h3-mgmt'), $page, $pages, $total));
         foreach ([-1 => __('Previous', 'h3-mgmt'), 1 => __('Next', 'h3-mgmt')] as $offset => $label) {

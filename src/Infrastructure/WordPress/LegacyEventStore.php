@@ -38,17 +38,12 @@ final class LegacyEventStore implements EventStore
         return $this->db->rows($this->db->prepare('SELECT * FROM %i WHERE %i=%d ORDER BY id', $this->table($type), $field, $value) . ($this->editing ? ' FOR UPDATE' : ''));
     }
     /** @param array<string,string|null> $old */
-    private function predicate(array $old): string
+    private function predicate(string $type, array $old): string
     {
-        $parts = [];
-        foreach ($old as $key => $value) {
-            $parts[] = $value === null ? $this->db->prepare('%i IS NULL', $key)
-                : $this->db->prepare('BINARY %i=BINARY %s', $key, $value);
-        }
-        if ($parts === []) {
+        if ($old === []) {
             throw new EventException('missing_record');
         }
-        return implode(' AND ', $parts);
+        return $this->db->snapshotPredicate($this->table($type), $old);
     }
     public function write(string $type, array $old, array $values): int
     {
@@ -69,7 +64,7 @@ final class LegacyEventStore implements EventStore
             return (int) ($old['id'] ?? 0);
         }
         $query = $old === [] ? $this->db->prepare('INSERT INTO %i SET ', $this->table($type)) . implode(',', $set)
-            : $this->db->prepare('UPDATE %i SET ', $this->table($type)) . implode(',', $set) . ' WHERE ' . $this->predicate($old);
+            : $this->db->prepare('UPDATE %i SET ', $this->table($type)) . implode(',', $set) . ' WHERE ' . $this->predicate($type, $old);
         $this->db->execute($query);
         if ($this->db->wpdb->rows_affected !== 1) {
             throw new EventException('stale_record');
@@ -84,7 +79,7 @@ final class LegacyEventStore implements EventStore
             throw new EventException('archived');
         }
         $this->protectResults($type, $old, [], true);
-        $this->db->execute($this->db->prepare('DELETE FROM %i WHERE ', $this->table($type)) . $this->predicate($old));
+        $this->db->execute($this->db->prepare('DELETE FROM %i WHERE ', $this->table($type)) . $this->predicate($type, $old));
         if ($this->db->wpdb->rows_affected !== 1) {
             throw new EventException('stale_record');
         }

@@ -248,10 +248,37 @@ final class CommunicationDeliveryTest extends TestCase
     public function testTwoRealWorkersCannotDispatchTheSameReviewedMessageTwice():void
     {
         $this->templates();$this->create();$manager=$this->manager();$this->mutate($manager,'enable');$id=(int)$this->rows()[0]['id'];$revision=$manager->context(951,$this->users['admin'])['revision'];$directory=sys_get_temp_dir().'/cor-mgmt-communication-'.bin2hex(random_bytes(8));mkdir($directory,0700);$jobs=[];$environment=getenv();$environment['COR_TEST_MAIL_BARRIER']=$directory;
-        try{foreach([0,1] as $index){$process=proc_open([PHP_BINARY,dirname(__DIR__,2).'/tools/communication-worker.php','send',(string)$this->users['admin'],'951',(string)$id,$revision],[0=>['pipe','r'],1=>['file',$directory.'/out-'.$index,'w'],2=>['file',$directory.'/err-'.$index,'w']],$pipes,dirname(__DIR__,2),$environment);self::assertIsResource($process);fclose($pipes[0]);$jobs[]=$process;}$until=microtime(true)+45;while(count(glob($directory.'/ready-*')?:[])!==2){if(microtime(true)>$until){self::fail('Queue workers did not reach barrier');}usleep(20000);clearstatcache();}touch($directory.'/go');$results=[];foreach($jobs as $index=>$process){self::assertSame(0,proc_close($process),file_get_contents($directory.'/err-'.$index));$jobs[$index]=null;$results[]=json_decode(file_get_contents($directory.'/out-'.$index),true,512,JSON_THROW_ON_ERROR);}self::assertCount(1,array_filter($results,fn($row)=>$row['success']));self::assertSame(["accepted"],file($directory.'/accepted',FILE_IGNORE_NEW_LINES));self::assertSame('sent',$this->rows()[0]['status']);self::assertSame('1',$this->rows()[0]['attempts']);}finally{foreach($jobs as $process){if(is_resource($process)){proc_terminate($process);proc_close($process);}}if(realpath($directory)!==false&&str_starts_with(basename($directory),'cor-mgmt-communication-')){foreach(glob($directory.'/*')?:[] as $file){if(is_file($file)){unlink($file);}}rmdir($directory);}}
+        try{foreach([0,1] as $index){$process=proc_open([PHP_BINARY,dirname(__DIR__,2).'/tools/communication-worker.php','send',(string)$this->users['admin'],'951',(string)$id,$revision],[0=>['pipe','r'],1=>['file',$directory.'/out-'.$index,'w'],2=>['file',$directory.'/err-'.$index,'w']],$pipes,dirname(__DIR__,2),$environment);self::assertIsResource($process);fclose($pipes[0]);$jobs[]=$process;}$until=microtime(true)+45;while(count(glob($directory.'/ready-*')?:[])!==2){if(microtime(true)>$until){self::fail('Queue workers did not reach barrier');}usleep(20000);clearstatcache();}touch($directory.'/go');$results=[];foreach($jobs as $index=>$process){self::assertSame(0,proc_close($process),file_get_contents($directory.'/err-'.$index));$jobs[$index]=null;$results[]=json_decode(file_get_contents($directory.'/out-'.$index),true,512,JSON_THROW_ON_ERROR);}self::assertCount(1,array_filter($results,fn($row)=>$row['success']),json_encode($results,JSON_THROW_ON_ERROR));self::assertSame(["accepted"],file($directory.'/accepted',FILE_IGNORE_NEW_LINES));self::assertSame('sent',$this->rows()[0]['status']);self::assertSame('1',$this->rows()[0]['attempts']);}finally{foreach($jobs as $process){if(is_resource($process)){proc_terminate($process);proc_close($process);}}if(realpath($directory)!==false&&str_starts_with(basename($directory),'cor-mgmt-communication-')){foreach(glob($directory.'/*')?:[] as $file){if(is_file($file)){unlink($file);}}rmdir($directory);}}
     }
     public function testNativePreviewEscapesContentAndNeverTriggersDelivery():void
     {
         $this->templates();$this->create();$id=(int)$this->rows()[0]['id'];$this->db->execute($this->db->prepare('UPDATE %i SET message=%s WHERE id=%d',$this->db->table('cor_mgmt_mail_queue'),'<script>bad()</script>',$id));wp_set_current_user($this->users['admin']);$_GET=['race_id'=>'951','message_id'=>(string)$id];ob_start();try{MailQueueAdmin::page();$html=ob_get_contents();}finally{ob_end_clean();}self::assertStringContainsString('&lt;script&gt;bad()&lt;/script&gt;',$html);self::assertStringNotContainsString('<script>bad()',$html);self::assertStringContainsString('Server delivery is disabled',$html);self::assertSame([],$GLOBALS['cor_test_mail']);self::assertStringContainsString('race_id=951',TeamPortal::url(951));
+    }
+
+    public function testConfirmationAndUndoQueueOnlyTheAffectedParticipantAndReplayIsIdempotent(): void
+    {
+        $templates = new \Cor\Mgmt\Infrastructure\WordPress\ResponseTemplates($this->db, Services::get()->clock, static fn (): bool => true);
+        $templates->addDefaults(951, $this->users['admin'], $templates->context(951, $this->users['admin'])['revision']);
+        $created = $this->create();
+        $member = $this->db->rows($this->db->prepare('SELECT id FROM %i WHERE team_id=%d', $this->db->table('h3_mgmt_teammates'), $created['team']))[0];
+        wp_set_current_user($this->users['admin']);
+        foreach (['paid' => ['package-paid', 'package-paid-revoked'], 'waiver' => ['waiver-reached', 'waiver-revoked']] as $field => [$set, $undo]) {
+            TeamBoundary::manager()->confirm([(int) $member['id']], $field, true);
+            $rows = $this->rows();
+            $row = $rows[count($rows) - 1];
+            self::assertSame($set, $row['action']);
+            self::assertSame('queue-delivery-one@example.invalid', $row['recipient']);
+            self::assertSame('pending', $row['status']);
+            $count = count($rows);
+            TeamBoundary::manager()->confirm([(int) $member['id']], $field, true);
+            self::assertCount($count, $this->rows());
+            TeamBoundary::manager()->confirm([(int) $member['id']], $field, false);
+            $rows = $this->rows();
+            self::assertSame($undo, $rows[count($rows) - 1]['action']);
+            TeamBoundary::manager()->confirm([(int) $member['id']], $field, true);
+            self::assertCount($count + 2, $this->rows());
+        }
+        self::assertSame([], $this->transport->calls);
+        self::assertSame([], $GLOBALS['cor_test_mail']);
     }
 }

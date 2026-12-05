@@ -57,7 +57,7 @@ final class ResultBoundary
                 Services::get()->logger->error('results_enable_failed', $error);
                 wp_die(esc_html__('Scoring could not be enabled. Check the race phase, schema and existing results.', 'h3-mgmt'), '', ['response' => 400, 'back_link' => true]);
             }
-            wp_safe_redirect(add_query_arg(['page' => 'h3-mgmt-races', 'todo' => 'edit', 'id' => $race], admin_url('admin.php')));
+            wp_safe_redirect(add_query_arg(['page' => 'h3-mgmt-races', 'todo' => 'edit', 'id' => $race, 'cor_scoring_enabled' => '1'], admin_url('admin.php')));
             exit;
         });
     }
@@ -73,6 +73,9 @@ final class ResultBoundary
             return;
         }
         echo '<h2>' . esc_html__('Result calculation', 'h3-mgmt') . '</h2>';
+        if (($_GET['cor_scoring_enabled'] ?? '') === '1' && $context->version !== '') {
+            echo '<div class="notice notice-success"><p role="status">' . esc_html__('Scoring has been enabled successfully.', 'h3-mgmt') . '</p></div>';
+        }
         if ($context->version !== '') {
             echo '<p>' . esc_html__('Normalized result storage is enabled for this race.', 'h3-mgmt') . '</p>';
         } elseif ((int) $context->rules()['status'] === 0) {
@@ -103,8 +106,10 @@ final class ResultBoundary
                     if (!array_key_exists('rank-' . $id, $_POST)) {
                         throw new ResultException('invalid_input');
                     }
+                    $rankInput = TeamBoundary::value('rank-' . $id);
                     $entries[$id] = [
-                        'rank' => TeamBoundary::number(TeamBoundary::value('rank-' . $id)),
+                        'rank' => $rankInput === 'place-99' ? 99 : TeamBoundary::number($rankInput),
+                        'placement' => $rankInput === 'place-99',
                         'one' => isset($_POST['one_extra-' . $id]) ? TeamBoundary::number(TeamBoundary::value('one_extra-' . $id)) : 0,
                         'fixed' => isset($_POST['amount_extra-' . $id]) ? TeamBoundary::number(TeamBoundary::value('amount_extra-' . $id)) : 0,
                         'variable' => isset($_POST['vary_extra-' . $id]) ? TeamBoundary::number(TeamBoundary::value('vary_extra-' . $id)) : 0,
@@ -112,7 +117,16 @@ final class ResultBoundary
                 }
             }
             self::manager()->submit($route, $stage, $entries, TeamBoundary::value('cor_result_revision'), get_current_user_id());
-            return ResultFrontend::form($route, $stage, __('Ranking successfully saved!', 'h3-mgmt'));
+            $context = self::manager()->view($route);
+            $label = '';
+            foreach ($context->stages as $row) {
+                if ((int) $row['number'] === $stage) {
+                    $label = (string) ($row['destination'] ?? '');
+                }
+            }
+            $url = add_query_arg(['cor_result_route' => $route, 'stage' => $stage], get_permalink() ?: home_url('/'));
+            /* translators: 1: stage number, 2: route name. */
+            return '<div class="cor-result-saved" role="status"><p><strong>' . esc_html__('Ranking successfully saved!', 'h3-mgmt') . '</strong></p><p>' . esc_html(sprintf(__('Stage %1$d: %2$s', 'h3-mgmt'), $stage, $label)) . '</p><p><a class="button" href="' . esc_url($url) . '">' . esc_html__('Review or correct this result', 'h3-mgmt') . '</a></p><p><a href="' . esc_url(remove_query_arg(['cor_result_route', 'stage'])) . '">' . esc_html__('Choose another route or stage', 'h3-mgmt') . '</a></p></div>';
         } catch (\Throwable $error) {
             Services::get()->logger->error('ranking_write_failed', $error);
             return \H3_MGMT_Security::error() . '<p>' . esc_html__('Reload the result form and check the race phase, permissions and scoring setup before retrying.', 'h3-mgmt') . '</p>';

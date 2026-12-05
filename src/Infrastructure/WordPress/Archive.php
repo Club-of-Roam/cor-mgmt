@@ -320,6 +320,33 @@ final class Archive
         return $id !== '' && $this->run($id)['state'] === 'sealed' && (int) $this->run($id)['race_id'] === $race ? $id : '';
     }
 
+    /** Aggregate only; never expose private source filenames in the normal closure UI.
+     * @return array{copied:int,unavailable:int}
+     */
+    public function mediaReport(string $id): array
+    {
+        $this->run($id);
+        $report = ['copied' => 0, 'unavailable' => 0];
+        foreach ($this->db->rows($this->db->prepare('SELECT state,COUNT(*) AS amount FROM %i WHERE snapshot_id=%s GROUP BY state', $this->db->table('cor_mgmt_archive_media'), $id)) as $row) {
+            if (array_key_exists($row['state'] ?? '', $report)) {
+                $report[$row['state']] = (int) $row['amount'];
+            }
+        }
+        return $report;
+    }
+
+    /** @return array<string,int> Number of affected records, without private references. */
+    public function unavailableMediaAreas(string $id): array
+    {
+        $this->run($id);
+        $out = [];
+        $sql = "SELECT r.kind,COUNT(DISTINCT r.source_key) AS amount FROM %i r JOIN %i m ON m.snapshot_id=r.snapshot_id AND m.state='unavailable' AND (m.ref_hash IN (SHA2(JSON_UNQUOTE(JSON_EXTRACT(CONVERT(r.payload USING utf8mb4),'$.view.team_pic')),256),SHA2(JSON_UNQUOTE(JSON_EXTRACT(CONVERT(r.payload USING utf8mb4),'$.view.logo_url')),256),SHA2(JSON_UNQUOTE(JSON_EXTRACT(CONVERT(r.payload USING utf8mb4),'$.view.owner_pic')),256),SHA2(JSON_UNQUOTE(JSON_EXTRACT(CONVERT(r.payload USING utf8mb4),'$.view.sponsor_pic')),256),SHA2(JSON_UNQUOTE(JSON_EXTRACT(CONVERT(r.payload USING utf8mb4),'$.view.img_url')),256),SHA2(JSON_UNQUOTE(JSON_EXTRACT(CONVERT(r.payload USING utf8mb4),'$.view.media_ref')),256)) OR (r.kind='usermeta' AND (m.ref_hash=SHA2(JSON_UNQUOTE(JSON_EXTRACT(CONVERT(r.payload USING utf8mb4),'$.view.meta_value')),256) OR LOCATE(CONCAT('\"',m.source_ref,'\";'),JSON_UNQUOTE(JSON_EXTRACT(CONVERT(r.payload USING utf8mb4),'$.view.meta_value')))>0))) WHERE r.snapshot_id=%s GROUP BY r.kind ORDER BY r.kind";
+        foreach ($this->db->rows($this->db->prepare($sql, $this->db->table('cor_mgmt_archive_rows'), $this->db->table('cor_mgmt_archive_media'), $id)) as $row) {
+            $out[$row['kind'] ?? ''] = (int) $row['amount'];
+        }
+        return $out;
+    }
+
     /** @return list<array<string,string|null>> */
     public function rows(string $id, string $kind, int $page = 1): array
     {

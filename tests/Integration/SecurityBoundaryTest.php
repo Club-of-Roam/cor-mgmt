@@ -450,6 +450,8 @@ final class SecurityBoundaryTest extends TestCase
         $settings['donation']=1;
         $settings['betterplace_redirect_link']='https://www.betterplace.org/de/fundraising-events/123-synthetic';
         $wpdb->update($wpdb->prefix.'h3_mgmt_races',['setting'=>wp_json_encode($settings)],['id'=>9]);
+        $page = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Synthetic security donation page', 'post_content' => \Cor\Mgmt\WordPress\SitePages::content(9, 'donations')]);
+        update_option('cor_mgmt_pages_9', ['donations' => $page], false);
         $wpdb->insert($wpdb->prefix.'h3_mgmt_sponsors',['id'=>810,'race_id'=>10,'team_id'=>44,'type'=>'sponsor',
             'donation_token'=>'synthetic-token','donation_client_reference'=>$_COOKIE['client_token'],'paid'=>0]);
         $this->post(Security::donation_nonce(9),['submitted'=>2,'type'=>'sponsor','donation_token'=>'synthetic-token']);

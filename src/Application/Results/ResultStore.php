@@ -13,7 +13,7 @@ interface ResultStore
     public function context(int $route): ResultContext;
     public function race(int $race): ResultContext;
     public function enable(int $race): void;
-    /** @param array<int,array{rank:int,one:int,fixed:int,variable:int,points:int}> $entries
+    /** @param array<int,array{rank:int,one:int,fixed:int,variable:int,points:int,placement?:bool}> $entries
      * @param array<int,int> $totals
      */
     public function save(ResultContext $context, int $stage, array $entries, array $totals, int $actor, int $time): void;

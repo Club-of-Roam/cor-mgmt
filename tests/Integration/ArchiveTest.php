@@ -141,4 +141,52 @@ final class ArchiveTest extends TestCase
         self::assertStringNotContainsString('Write a comment', $html);
         self::assertStringNotContainsString('name="ticker_kind"', $html);
     }
+
+    public function testEventEditorArchiveFlowChecksConsentAndPublishesOnlyAfterVerification(): void
+    {
+        $account = get_userdata($this->user); $account->set_role('administrator'); wp_set_current_user($this->user);
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = ['archive_race' => '880191', 'cor_mgmt_nonce' => wp_create_nonce('cor-mgmt-event-archive-880191'), 'archive_revision' => \Cor\Mgmt\WordPress\EventAdmin::editor()->revision('race', 880191)];
+        $this->rejects('archive_confirmation_required', fn () => \Cor\Mgmt\WordPress\EventArchive::submit());
+        self::assertSame('', $this->archive->published(880191));
+        $_POST['archive_confirm'] = '1';
+        for ($step = 0; $step < 100; ++$step) {
+            $result = \Cor\Mgmt\WordPress\EventArchive::submit();
+            if ($result['done']) { break; }
+            self::assertSame('', $this->archive->published(880191));
+            self::assertSame(3, \H3_MGMT_Security::phase(880191));
+        }
+        self::assertTrue($result['done']);
+        self::assertSame(4, \H3_MGMT_Security::phase(880191));
+        self::assertTrue(\Cor\Mgmt\WordPress\EventArchive::submit()['done']);
+    }
+
+    public function testMissingImagesRequireReviewedPublicationAndReportAffectedAreas(): void
+    {
+        $missing = 'https://outside.invalid/synthetic-missing.jpg';
+        $this->db->wpdb->update($this->db->table('h3_mgmt_teams'), ['team_pic' => $missing], ['id' => 880193]);
+        $this->db->wpdb->update($this->db->table('h3_mgmt_routes'), ['logo_url' => $missing], ['id' => 880192]);
+        update_user_meta($this->user, 'cor_mgmt_avatar', $missing);
+        $account = get_userdata($this->user); $account->set_role('administrator'); wp_set_current_user($this->user);
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = ['archive_race' => '880191', 'cor_mgmt_nonce' => wp_create_nonce('cor-mgmt-event-archive-880191'), 'archive_confirm' => '1', 'archive_revision' => \Cor\Mgmt\WordPress\EventAdmin::editor()->revision('race', 880191)];
+        for ($step = 0; $step < 100; ++$step) {
+            $result = \Cor\Mgmt\WordPress\EventArchive::submit();
+            if ($result['needs_review']) { break; }
+        }
+        self::assertTrue($result['needs_review']); self::assertFalse($result['done']);
+        self::assertSame('', $this->archive->published(880191));
+        self::assertSame(3, \H3_MGMT_Security::phase(880191));
+        self::assertStringContainsString('Teams: 1', $result['message']);
+        self::assertStringContainsString('Routes: 1', $result['message']);
+        self::assertStringContainsString('Participant profiles: 1', $result['message']);
+        self::assertStringNotContainsString('outside.invalid', $result['message']);
+        self::assertTrue(\Cor\Mgmt\WordPress\EventArchive::submit()['needs_review']);
+        ob_start(); try { \Cor\Mgmt\WordPress\EventArchive::render(880191); $html = (string) ob_get_contents(); } finally { ob_end_clean(); }
+        self::assertStringContainsString('Teams: 1', $html);
+        self::assertStringContainsString('name="archive_publish" value="1" required', $html);
+        $_POST['archive_publish'] = '1';
+        self::assertTrue(\Cor\Mgmt\WordPress\EventArchive::submit()['done']);
+        self::assertSame(4, \H3_MGMT_Security::phase(880191));
+    }
 }

@@ -13,6 +13,17 @@ use Cor\Mgmt\Infrastructure\WordPress\Schema\Installer;
 /** Native web ticker. No theme templates, SMS identity matching or write-on-read. */
 final class TickerBoundary
 {
+    public static function sendLink(int $race): string
+    {
+        if (!self::allowed(get_current_user_id(), $race, 'write')) {
+            return '';
+        }
+        $url = SitePages::url($race, 'send');
+        if ($url === '') {
+            $url = add_query_arg(['action' => 'cor_mgmt_team', 'race_id' => $race, 'view' => 'ticker'], admin_url('admin-post.php'));
+        }
+        return '<p><a class="cor-ticker-send button" href="' . esc_url($url) . '">' . esc_html__('Write a ticker message', 'h3-mgmt') . '</a></p>';
+    }
     public static function manager(): Ticker
     {
         global $wpdb;
@@ -28,7 +39,7 @@ final class TickerBoundary
             self::assets();
         });
         add_action('admin_enqueue_scripts', static function (string $hook): void {
-            if ($hook === 'tools_page_cor-mgmt-ticker') {
+            if (in_array($hook, ['tools_page_cor-mgmt-ticker', 'cor-mgmt-tools_page_cor-mgmt-ticker'], true)) {
                 self::assets();
                 wp_enqueue_script('cor-mgmt-ticker-tools', plugins_url('js/cor-mgmt-ticker-tools.js', dirname(__DIR__, 2) . '/h3-management.php'), [], '2', true);
             }
@@ -36,7 +47,7 @@ final class TickerBoundary
         add_action('admin_menu', static function (): void {
             $capability = current_user_can('manage_options') ? 'manage_options' : (current_user_can('h3_mgmt_edit_races') ? 'h3_mgmt_edit_races' : 'h3_mgmt_edit_own_races');
             if (current_user_can($capability)) {
-                add_management_page(__('Web ticker', 'h3-mgmt'), __('Web ticker', 'h3-mgmt'), $capability, 'cor-mgmt-ticker', [self::class, 'page']);
+                \Cor\Mgmt\WordPress\AdminNavigation::managementPage(__('Web ticker', 'h3-mgmt'), __('Web ticker', 'h3-mgmt'), $capability, 'cor-mgmt-ticker', [self::class, 'page']);
             }
         });
         add_action('admin_notices', static function (): void {
@@ -96,26 +107,48 @@ final class TickerBoundary
     private static function assets(): void
     {
         $plugin = dirname(__DIR__, 2) . '/h3-management.php';
-        wp_enqueue_script('cor-mgmt-ticker', plugins_url('js/cor-mgmt-ticker.js', $plugin), [], '1', true);
-        wp_enqueue_style('cor-mgmt-ticker', plugins_url('css/cor-mgmt-ticker.css', $plugin), [], '2');
+        wp_enqueue_script('cor-mgmt-ticker', plugins_url('js/cor-mgmt-ticker.js', $plugin), [], '2', true);
+        wp_enqueue_style('h3-mgmt-ticker', plugins_url('css/h3-mgmt-ticker.css', $plugin), [], '1');
+        wp_enqueue_style('cor-mgmt-ticker', plugins_url('css/cor-mgmt-ticker.css', $plugin), ['h3-mgmt-ticker'], '3');
         wp_enqueue_style('cor-mgmt-leaflet', plugins_url('lib/leaflet/leaflet.css', $plugin), [], '1.9.4');
     }
 
     public static function post(): void
     {
         try {
-            self::submit(TeamBoundary::number(TeamBoundary::value('race')));
-            wp_safe_redirect(wp_get_referer() ?: home_url('/'));
+            $race = TeamBoundary::number(TeamBoundary::value('race'));
+            $id = self::submit($race);
+            $token = self::key();
+            set_transient('cor_ticker_success_' . $token, ['user' => get_current_user_id(), 'race' => $race, 'post' => $id], 300);
+            wp_safe_redirect(add_query_arg('ticker_success', $token, wp_get_referer() ?: add_query_arg(['action' => 'cor_mgmt_team', 'race_id' => $race, 'view' => 'ticker'], admin_url('admin-post.php'))));
             exit;
         } catch (\Throwable $error) {
             Services::get()->logger->error('ticker_post_rejected', $error);
-            wp_die(esc_html__('Submission rejected. Return to the form to check event access and content.', 'h3-mgmt'), '', ['response' => 400, 'back_link' => true]);
+            $message = match ($error->getMessage()) {
+                'invalid_ticker_image' => __('The image could not be uploaded. Check its format and the size limit shown in the form, then try again.', 'h3-mgmt'),
+                'invalid_coordinates' => __('Enter valid latitude and longitude coordinates.', 'h3-mgmt'),
+                'invalid_video' => __('Enter a valid HTTPS YouTube link.', 'h3-mgmt'),
+                default => __('Your message could not be saved. Return to the form, check the event access and your inputs, then try again.', 'h3-mgmt'),
+            };
+            wp_die(esc_html($message), '', ['response' => 400, 'back_link' => true]);
         }
     }
 
     private static function key(): string
     {
         return bin2hex(Services::get()->random->bytes(16));
+    }
+
+    /** @return array{user:int,race:int,post:int}|null */
+    private static function saved(int $race): ?array
+    {
+        $token = is_string($_GET['ticker_success'] ?? null) ? $_GET['ticker_success'] : '';
+        if (!preg_match('/^[a-f0-9]{32}$/D', $token)) {
+            return null;
+        }
+        $saved = get_transient('cor_ticker_success_' . $token);
+        return is_array($saved) && ($saved['user'] ?? 0) === get_current_user_id() && ($saved['race'] ?? 0) === $race && is_int($saved['post'] ?? null) && $saved['post'] > 0
+            ? ['user' => $saved['user'], 'race' => $saved['race'], 'post' => $saved['post']] : null;
     }
 
     /** @return array<string,mixed> */
@@ -193,6 +226,14 @@ final class TickerBoundary
         $parent = is_array($attributes) ? (int) ($attributes['parent'] ?? 0) : 0;
         $comment = $parent > 0 || (is_array($attributes) && ((!empty($attributes['comment']) && $attributes['comment'] !== 'false') || (!empty($attributes['comment_get']) && $attributes['comment_get'] !== 'false')));
         ob_start();
+        $saved = $comment ? null : self::saved($race);
+        if ($saved !== null) {
+                echo '<section class="cor-ticker-confirmation"><div class="cor-team-feedback cor-team-feedback--success" role="status"><p><strong>' . esc_html__('Message saved successfully.', 'h3-mgmt') . '</strong></p></div>';
+                $row = self::manager()->post((int) $saved['post']);
+                self::article($row, false, true);
+                echo '<p><a class="button" href="' . esc_url(remove_query_arg('ticker_success')) . '">' . esc_html__('Write another message', 'h3-mgmt') . '</a></p></section>';
+                return (string) ob_get_clean();
+        }
         self::assets();
         if (empty(self::settings($race)['liveticker'])) {
             echo '<p>' . wp_kses_post(self::notice($race, 23, __('Ticker submissions are disabled for this event.', 'h3-mgmt'))) . '</p>';
@@ -207,7 +248,15 @@ final class TickerBoundary
             return (string) ob_get_clean();
         }
         $uid = wp_unique_id('ticker-form-');
-        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" enctype="multipart/form-data" class="cor-ticker-form"><input type="hidden" name="action" value="cor_mgmt_ticker"><input type="hidden" name="race" value="' . esc_attr((string) $race) . '">';
+        $kind = is_string($_GET['ticker_type'] ?? null) && in_array($_GET['ticker_type'], ['text', 'image', 'location', 'video'], true) ? $_GET['ticker_type'] : 'text';
+        if (!$comment) {
+            echo '<nav class="cor-ticker-types" aria-label="' . esc_attr__('Choose message type', 'h3-mgmt') . '">';
+            foreach (['text' => __('Text', 'h3-mgmt'), 'image' => __('Image with text', 'h3-mgmt'), 'location' => __('Location', 'h3-mgmt'), 'video' => __('YouTube video', 'h3-mgmt')] as $value => $label) {
+                echo '<a class="button"' . ($kind === $value ? ' aria-current="page"' : '') . ' href="' . esc_url(add_query_arg('ticker_type', $value, remove_query_arg('ticker_success'))) . '">' . esc_html($label) . '</a> ';
+            }
+            echo '</nav>';
+        }
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" enctype="multipart/form-data" class="cor-ticker-form" data-ticker-upload-url="' . esc_url(admin_url('admin-ajax.php')) . '" data-ticker-uploading="' . esc_attr__('Preparing and uploading image…', 'h3-mgmt') . '" data-ticker-uploaded="' . esc_attr__('Image uploaded. Add your text and send the message.', 'h3-mgmt') . '" data-ticker-upload-error="' . esc_attr__('Image upload failed. Check the image and try selecting it again.', 'h3-mgmt') . '"><input type="hidden" name="action" value="cor_mgmt_ticker"><input type="hidden" name="race" value="' . esc_attr((string) $race) . '">';
         wp_nonce_field('cor-mgmt-ticker-' . $race, 'cor_mgmt_nonce', false);
         echo '<input type="hidden" name="ticker_submit" value="' . esc_attr((string) $race) . '"><input type="hidden" name="request_key" value="' . esc_attr(self::key()) . '">';
         if ($comment && !$parent) {
@@ -222,15 +271,18 @@ final class TickerBoundary
         if ($comment) {
             echo '<input type="hidden" name="ticker_kind" value="comment">';
         } else {
-            echo '<p><label for="' . esc_attr($uid . 'kind') . '">' . esc_html__('Message type', 'h3-mgmt') . '</label><select id="' . esc_attr($uid . 'kind') . '" name="ticker_kind">';
-            foreach (['text' => __('Text', 'h3-mgmt'), 'image' => __('Image', 'h3-mgmt'), 'location' => __('Location', 'h3-mgmt'), 'video' => __('Video', 'h3-mgmt')] as $kind => $label) {
-                echo '<option value="' . esc_attr($kind) . '">' . esc_html($label) . '</option>';
-            }
-            echo '</select></p>';
+            echo '<input type="hidden" name="ticker_kind" value="' . esc_attr($kind) . '">';
         }
         echo '<p><label for="' . esc_attr($uid . 'message') . '">' . esc_html__('Message', 'h3-mgmt') . '</label><textarea id="' . esc_attr($uid . 'message') . '" name="message" maxlength="10000" rows="4">' . esc_textarea(is_string($_POST['message'] ?? null) ? wp_unslash($_POST['message']) : '') . '</textarea></p>';
-        if (!$comment) {
-            echo '<p><label for="' . esc_attr($uid . 'media') . '">' . esc_html__('Coordinates (latitude,longitude) or YouTube URL', 'h3-mgmt') . '</label><input id="' . esc_attr($uid . 'media') . '" name="media" type="text" maxlength="500"></p><button type="button" disabled data-ticker-location data-error="' . esc_attr__('Location unavailable. Enter coordinates manually.', 'h3-mgmt') . '">' . esc_html__('Use my current location', 'h3-mgmt') . '</button><p data-ticker-location-status role="status"></p><p><label for="' . esc_attr($uid . 'photo') . '">' . esc_html__('Image, at most 5 MB (JPEG, PNG, GIF or WebP)', 'h3-mgmt') . '</label><input id="' . esc_attr($uid . 'photo') . '" type="file" name="photo" accept="image/jpeg,image/png,image/gif,image/webp"></p>';
+        if (!$comment && in_array($kind, ['location', 'video'], true)) {
+            echo '<p><label for="' . esc_attr($uid . 'media') . '">' . esc_html($kind === 'location' ? __('Coordinates (latitude,longitude)', 'h3-mgmt') : __('YouTube link', 'h3-mgmt')) . '</label><input id="' . esc_attr($uid . 'media') . '" name="media" type="text" maxlength="500" required></p>';
+            if ($kind === 'location') {
+                echo '<button type="button" disabled data-ticker-location data-loading="' . esc_attr__('Finding your location?', 'h3-mgmt') . '" data-error-denied="' . esc_attr__('Location permission was denied. Allow it in your browser or enter coordinates manually.', 'h3-mgmt') . '" data-error-timeout="' . esc_attr__('The location request timed out. Try again or enter coordinates manually.', 'h3-mgmt') . '" data-error-unavailable="' . esc_attr__('Location access is unavailable. Use a supported browser with HTTPS or enter coordinates manually.', 'h3-mgmt') . '" data-error="' . esc_attr__('Location unavailable. Allow location access in your browser or enter coordinates manually.', 'h3-mgmt') . '">' . esc_html__('Use my current location', 'h3-mgmt') . '</button><p data-ticker-location-status role="status"></p>';
+            }
+        } elseif (!$comment && $kind === 'image') {
+            $limit = min(5 * 1024 * 1024, wp_max_upload_size());
+            /* translators: %s: effective formatted upload size limit. */
+            echo '<p><label for="' . esc_attr($uid . 'photo') . '">' . esc_html(sprintf(__('Image, at most %s (JPEG, PNG, GIF or WebP)', 'h3-mgmt'), size_format($limit))) . '</label><input id="' . esc_attr($uid . 'photo') . '" type="file" name="photo" data-ticker-max-size="' . esc_attr((string) $limit) . '" accept="image/jpeg,image/png,image/gif,image/webp" required></p><input type="hidden" name="attachment_id" value="0"><p>' . esc_html__('JPEG and PNG pictures are resized to a maximum edge of 1200 pixels before uploading when your browser supports it. Review the picture, then send your message.', 'h3-mgmt') . '</p><img data-ticker-image-preview hidden alt="' . esc_attr__('Selected ticker image', 'h3-mgmt') . '"><p data-ticker-upload-status role="status" aria-live="polite"></p>';
         }
         echo '<div hidden><label>' . esc_html__('Leave blank', 'h3-mgmt') . '<input name="address" tabindex="-1" autocomplete="off"></label></div><button type="submit">' . esc_html__('Send message', 'h3-mgmt') . '</button></form>';
         return (string) ob_get_clean();
@@ -253,14 +305,19 @@ final class TickerBoundary
             return [];
         }
         $db = new Database($wpdb);
-        $sql = $db->prepare('SELECT t.id AS team_id,t.team_name,r.id AS route_id,r.name AS route_name,r.color_code FROM %i t LEFT JOIN %i r ON r.id=t.route_id AND r.race_id=t.race_id WHERE t.race_id=%d', $db->table('h3_mgmt_teams'), $db->table('h3_mgmt_routes'), (int) $row['race_id']);
+        $sql = $db->prepare('SELECT t.id AS team_id,t.team_name,r.id AS route_id,r.name AS route_name,r.color_code,r.logo_url FROM %i t LEFT JOIN %i r ON r.id=t.route_id AND r.race_id=t.race_id WHERE t.race_id=%d', $db->table('h3_mgmt_teams'), $db->table('h3_mgmt_routes'), (int) $row['race_id']);
         $sql .= $team > 0 ? $db->prepare(' AND t.id=%d', $team) : $db->prepare(' AND t.id IN (SELECT team_id FROM %i WHERE user_id=%d)', $db->table('h3_mgmt_teammates'), $actor);
         $context = $db->rows($sql . ' ORDER BY t.id LIMIT 2');
-        return count($context) === 1 ? $context[0] : [];
+        if (count($context) !== 1) {
+            return [];
+        }
+        global $h3_mgmt_teams;
+        $context[0]['members'] = html_entity_decode(wp_strip_all_tags((string) $h3_mgmt_teams->mate_name_string((int) $context[0]['team_id'], ' & ', false)), ENT_QUOTES, 'UTF-8');
+        return $context[0];
     }
 
     /** @param array<string,string|null> $row */
-    private static function article(array $row, bool $moderation = false): void
+    private static function article(array $row, bool $moderation = false, bool $confirmation = false): void
     {
         $id = (int) $row['id'];
         $race = (int) $row['race_id'];
@@ -276,28 +333,37 @@ final class TickerBoundary
         } elseif ((int) $row['team_id'] > 0) {
             $author = __('Team', 'h3-mgmt') . ' #' . $row['team_id'];
         }
-        echo '<article id="ticker-' . esc_attr((string) $id) . '" class="cor-ticker-post' . ($moderation ? ' cor-ticker-post--moderation' : '') . '"><h3>' . esc_html($author) . ' · #' . esc_html((string) $id) . '</h3>';
+        $comment = ($row['kind'] ?? '') === 'comment';
+        echo '<article id="ticker-' . esc_attr((string) $id) . '" class="cor-ticker-post ' . ($comment ? 'ticker-comment' : 'ticker-message ticker-mms') . ($moderation ? ' cor-ticker-post--moderation' : '') . '">';
         $context = self::teamContext($row);
         if ($context) {
-            echo '<p>' . esc_html($context['team_name'] ?? '') . ' · ' . esc_html($context['route_name'] ?? '') . '</p>';
+            $logo = $context['logo_url'] ?? '';
+            $logoUrl = ArchiveFrontend::frozenImage($race, $logo) ?? self::imageUrl($logo, '');
+            if ($logoUrl !== '') {
+                echo '<img class="team-qi-route-logo cor-ticker-route-logo" src="' . esc_url($logoUrl) . '" alt="' . esc_attr($context['route_name'] ?? '') . '">';
+            }
+            $url = SitePages::link($race, 'teams', ['id' => (int) ($context['team_id'] ?? 0)]);
+            $title = $context['team_name'] ?? '';
+            echo '<p class="ticker-message-title">' . ($url !== '' ? '<a href="' . esc_url($url) . '">' . esc_html($title) . '</a>' : esc_html($title)) . '</p><p class="ticker-message-mates">' . esc_html($context['members'] ?? $author) . '</p>';
+        } else {
+            echo '<p class="ticker-message-title">' . esc_html($author) . '</p>';
+        }
+        if ($moderation) {
+            /* translators: %d: ticker message identifier. */
+            echo '<p class="description">' . esc_html(sprintf(__('Message #%d', 'h3-mgmt'), $id)) . '</p>';
         }
         if ((int) $row['created_at'] > 0) {
-            echo '<p><time datetime="' . esc_attr(gmdate('c', (int) $row['created_at'])) . '">' . esc_html(wp_date('Y-m-d H:i', (int) $row['created_at']) ?: '') . '</time></p>';
+            echo '<p class="ticker-message-time"><time datetime="' . esc_attr(gmdate('c', (int) $row['created_at'])) . '">' . esc_html(wp_date('Y-m-d H:i', (int) $row['created_at']) ?: '') . '</time></p>';
         }
-        echo '<p>' . nl2br(esc_html($row['body'] ?? '')) . '</p>';
         $media = $row['media_ref'] ?? '';
         $caption = $row['body'] ?? '';
         if ($row['kind'] === 'image') {
             $url = ArchiveFrontend::frozenImage($race, $media) ?? self::imageUrl($media, $row['source_payload'] ?? '');
             if ($url !== '') {
-                if ($moderation) {
-                    echo '<a class="cor-ticker-image-link" href="' . esc_url($url) . '" target="_blank" rel="noopener noreferrer">';
-                }
+                echo '<a class="cor-ticker-image-link" href="' . esc_url($url) . '" target="_blank" rel="noopener noreferrer">';
                 echo '<img src="' . esc_url($url) . '" alt="' . esc_attr($caption !== '' ? $caption : __('Ticker image', 'h3-mgmt')) . '" loading="lazy" decoding="async">';
-                if ($moderation) {
-                    echo '<span>' . esc_html__('Open full-size image', 'h3-mgmt') . '</span></a>';
-                }
-                if ((int) $row['actor_id'] === get_current_user_id() && (int) $row['attachment_id'] > 0 && self::allowed(get_current_user_id(), $race, 'write')) {
+                echo '<span>' . esc_html__('Open full-size image', 'h3-mgmt') . '</span></a>';
+                if (($confirmation || $moderation) && (int) $row['actor_id'] === get_current_user_id() && (int) $row['attachment_id'] > 0 && self::allowed(get_current_user_id(), $race, 'write')) {
                     echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="cor_mgmt_ticker"><input type="hidden" name="ticker_kind" value="rotate"><input type="hidden" name="race" value="' . esc_attr((string) $race) . '"><input type="hidden" name="post_id" value="' . esc_attr((string) $id) . '"><input type="hidden" name="revision" value="' . esc_attr($row['revision'] ?? '') . '"><input type="hidden" name="request_key" value="' . esc_attr(self::key()) . '">';
                     wp_nonce_field('cor-mgmt-ticker-' . $race, 'cor_mgmt_nonce', false);
                     foreach ([90,180,270] as $angle) {
@@ -306,22 +372,25 @@ final class TickerBoundary
                     echo '</form>';
                 }
             } else {
-                echo '<p>' . esc_html__('Historical image reference needs review.', 'h3-mgmt') . '</p>';
+                echo '<p>' . esc_html__('Image unavailable.', 'h3-mgmt') . '</p>';
             }
         } elseif ($row['kind'] === 'video') {
             try {
                 $video = Content::video($media);
                 echo '<div class="cor-ticker-embed"><button type="button" disabled data-ticker-video="' . esc_attr($video) . '">' . esc_html__('Load video from YouTube (external connection)', 'h3-mgmt') . '</button><noscript><a href="' . esc_url('https://www.youtube.com/watch?v=' . $video) . '">' . esc_html__('Open video on YouTube', 'h3-mgmt') . '</a></noscript></div>';
             } catch (\InvalidArgumentException) {
-                echo '<p>' . esc_html__('Historical video reference needs review.', 'h3-mgmt') . '</p>';
+                echo '<p>' . esc_html__('Video unavailable.', 'h3-mgmt') . '</p>';
             }
         } elseif ($row['kind'] === 'location') {
             try {
                 $point = Content::coordinates($media);
                 echo '<p>' . esc_html($point) . '</p><div class="cor-ticker-embed"><button type="button" disabled data-ticker-position="' . esc_attr($point) . '">' . esc_html__('Load OpenStreetMap (external connection)', 'h3-mgmt') . '</button><noscript><a href="' . esc_url('https://www.openstreetmap.org/?mlat=' . str_replace(',', '&mlon=', $point)) . '">' . esc_html__('Open location on OpenStreetMap', 'h3-mgmt') . '</a></noscript></div>';
             } catch (\InvalidArgumentException) {
-                echo '<p>' . esc_html__('Historical location needs review.', 'h3-mgmt') . '</p>';
+                echo '<p>' . esc_html__('Location unavailable.', 'h3-mgmt') . '</p>';
             }
+        }
+        if (trim($row['body'] ?? '') !== '') {
+            echo '<p class="the-message">' . nl2br(esc_html($row['body'])) . '</p>';
         }
         if ($moderation) {
             echo '<p>' . esc_html(($row['visibility'] ?? '') . ' · ' . ($row['issues'] ?? '')) . '</p>';
@@ -372,18 +441,26 @@ final class TickerBoundary
         ob_start();
         self::assets();
         echo '<section class="cor-ticker" aria-label="' . esc_attr__('Web ticker', 'h3-mgmt') . '">';
+        if (!$map && self::saved($race) !== null) {
+            echo '<div class="cor-team-feedback cor-team-feedback--success" role="status"><p>' . esc_html__('Message saved successfully.', 'h3-mgmt') . '</p></div>';
+        }
         try {
             $settings = self::settings($race);
             if (empty($settings['liveticker_front'])) {
-                $notice = __('Ticker display is disabled for this event.', 'h3-mgmt');
+                $notice = __('Ticker is not enabled.', 'h3-mgmt');
                 if (!empty($attributes['show_warning'])) {
                     $configured = self::notice($race, 27);
                     if (trim(wp_strip_all_tags($configured)) !== '') {
                         $notice = $configured;
                     }
                 }
-                echo '<div>' . wp_kses_post($notice) . '</div>';
+                if (!$map) {
+                    echo '<div>' . wp_kses_post($notice) . '</div>';
+                }
             } else {
+                if (!$map) {
+                    echo self::sendLink($race); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped native link.
+                }
                 if (!empty($attributes['show_nav']) && ($attributes['route'] ?? 'all') === 'all') {
                     global $wpdb;
                     echo '<form method="get" action="' . esc_url(get_permalink() ?: home_url('/')) . '">';
@@ -420,16 +497,22 @@ final class TickerBoundary
                     } catch (\InvalidArgumentException) {
                         $center = '54.0237934,9.3754401';
                     }
-                    echo '<div class="cor-ticker-embed" data-center="' . esc_attr($center) . '" data-points="' . esc_attr(wp_json_encode($points) ?: '[]') . '"><button type="button" disabled data-ticker-map>' . esc_html__('Load event positions on OpenStreetMap (external connection)', 'h3-mgmt') . '</button></div>';
+                    echo '<div class="cor-ticker-embed" data-center="' . esc_attr($center) . '" data-points="' . esc_attr(wp_json_encode($points) ?: '[]') . '"><button type="button" disabled data-ticker-map data-error="' . esc_attr__('The map could not be loaded. Reload this page or use the individual location links in the ticker.', 'h3-mgmt') . '">' . esc_html__('Load event positions on OpenStreetMap (external connection)', 'h3-mgmt') . '</button><noscript><p>' . esc_html__('JavaScript is required to load the map. You can open individual locations using their OpenStreetMap links in the ticker.', 'h3-mgmt') . '</p></noscript></div>';
                 }
                 foreach ($rows as $row) {
-                    if (!$map || $row['kind'] === 'location') {
+                    if (!$map) {
                         self::article($row);
                         $commentKey = 'ticker_comments_' . $row['id'];
                         $commentPage = max(1, (int) (is_string($_GET[$commentKey] ?? null) ? $_GET[$commentKey] : '1'));
                         $comments = self::manager()->feed($race, 0, 0, $commentPage, 10, false, 0, (int) $row['id']);
+                        if ($comments) {
+                            echo '<section class="cor-ticker-comments" aria-label="' . esc_attr__('Comments', 'h3-mgmt') . '"><h3>' . esc_html__('Comments', 'h3-mgmt') . '</h3>';
+                        }
                         foreach ($comments as $comment) {
                             self::article($comment);
+                        }
+                        if ($comments) {
+                            echo '</section>';
                         }
                         if ($commentPage > 1 || count($comments) === 10) {
                             echo '<nav aria-label="' . esc_attr__('Comment pages', 'h3-mgmt') . '">';
@@ -449,7 +532,9 @@ final class TickerBoundary
                         }
                     }
                 }
-                self::pagination($page, count($rows), $limit, false);
+                if (!$map) {
+                    self::pagination($page, count($rows), $limit, false);
+                }
                 if (!$rows) {
                     echo '<p>' . esc_html($map ? __('No locations have been shared yet.', 'h3-mgmt') : __('No messages sent yet.', 'h3-mgmt')) . '</p>';
                 }

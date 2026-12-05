@@ -877,8 +877,8 @@ if ( ! class_exists( 'H3_MGMT_Races' ) ) :
 		 * @since 1.0
 		 * @access public
 		 */
-        public function ranking_submission_control() {
-            return \Cor\Mgmt\WordPress\ResultFrontend::control();
+        public function ranking_submission_control($atts = '') {
+            return \Cor\Mgmt\WordPress\ResultFrontend::control(is_array($atts) ? $atts : []);
         }
 
 		/**

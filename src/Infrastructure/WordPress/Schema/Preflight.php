@@ -61,6 +61,19 @@ final class Preflight
                     $cursor = $row->id();
                     if ($suffix === 'h3_mgmt_races') {
                         $phase = self::phase($row, $settingCollation);
+                        if ($phase === null && ArchiveSchema::ready($this->db)) {
+                            try {
+                                $settings = json_decode(TextCodec::utf8($row->value('setting') ?? '', $settingCollation), true);
+                            } catch (MigrationException) {
+                                $settings = null;
+                            }
+                            if (is_array($settings) && (string) ($settings['status'] ?? '') === '4') {
+                                $archive = new \Cor\Mgmt\Infrastructure\WordPress\Archive($this->db, new \Cor\Mgmt\Infrastructure\SystemClock(), new \Cor\Mgmt\Infrastructure\SecureRandom());
+                                if ($archive->published((int) $row->id()) !== '') {
+                                    $phase = 4;
+                                }
+                            }
+                        }
                         if ($phase === null) {
                             ++$invalidPhases;
                         } elseif ($phase === 3) {

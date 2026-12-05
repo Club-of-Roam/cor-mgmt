@@ -61,13 +61,30 @@ final class EventManagementTest extends TestCase
         try { $call(); self::fail('Expected '.$reason); }
         catch(EventException $error) { self::assertSame($reason,$error->reason); }
     }
+    public function testSavingAnExistingRelativeLogoPreservesItsExactReference(): void
+    {
+        global $wpdb;
+        $reference = 'wp-content/uploads/synthetic-old-logo.png';
+        $wpdb->update($wpdb->prefix . 'h3_mgmt_races', ['logo_url' => $reference], ['id' => 1]);
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_GET = ['page' => 'h3-mgmt-races', 'todo' => 'save', 'id' => '1'];
+        $_POST = ['submitted' => 'y', 'logo_url' => $reference, 'name' => 'Changed event name', 'cor_event_revision' => $this->editor->revision('race', 1), 'cor_mgmt_nonce' => wp_create_nonce(\H3_MGMT_Security::admin_nonce('races'))];
+        EventAdmin::mutate('race', 1, 'save');
+        $saved = $this->store->find('race', 1);
+        self::assertSame($reference, $saved['logo_url']);
+        self::assertSame('Changed event name', $saved['name']);
+        $_POST['logo_url'] = 'https://outside.invalid/new-image.png';
+        $_POST['cor_event_revision'] = $this->editor->revision('race', 1);
+        $this->rejects('invalid_image_reference', fn () => EventAdmin::mutate('race', 1, 'save'));
+        self::assertSame($reference, $this->store->find('race', 1)['logo_url']);
+    }
     public static function phases(): array { return [[0],[1],[2],[3],[4]]; }
     public function testCreationSeedsIndependentTemplatesAndUpdatesDoNotResetThem(): void
     {
         $result = $this->save('race', 0, ['name' => 'Synthetic default messages']);
         $race = $result['id'];
         $manager = \Cor\Mgmt\WordPress\CommunicationAdmin::manager();
-        self::assertCount(14, $manager->context($race, $this->admin)['templates']);
+        self::assertCount(28, $manager->context($race, $this->admin)['templates']);
         $manager->save($race, $this->admin, new \Cor\Mgmt\Domain\AutoResponseTemplate('invitation', 'en', false, 'Custom', 'Custom text'), $manager->context($race, $this->admin)['revision']);
         $this->save('race', $race, ['name' => 'Renamed event']);
         self::assertSame('Custom', $manager->resolve($race, 'invitation', 'en')->subject);

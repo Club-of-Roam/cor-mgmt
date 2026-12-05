@@ -47,6 +47,11 @@ final class ParticipationRepository implements ParticipationStore
         }
         return $this->db->rows($this->db->prepare('SELECT * FROM %i WHERE %i=%s ORDER BY id', $this->table($type), $field, $value) . ($this->writing ? ' FOR UPDATE' : ''));
     }
+    public function archived(int $race): bool
+    {
+        $settings = json_decode($this->db->scalar($this->db->prepare('SELECT setting FROM %i WHERE id=%d', $this->table('race'), $race) . ($this->writing ? ' FOR UPDATE' : '')) ?? '', true);
+        return is_array($settings) && in_array($settings['status'] ?? null, [4, '4'], true);
+    }
     /** @param array<string,string|null> $values */
     private function assignments(array $values): string
     {
@@ -72,14 +77,10 @@ final class ParticipationRepository implements ParticipationStore
         if ($changed === []) {
             return;
         }
-        $where = [];
-        foreach ($old as $key => $value) {
-            $where[] = $value === null ? $this->db->prepare('%i IS NULL', $key) : $this->db->prepare('CAST(%i AS BINARY)=CAST(%s AS BINARY)', $key, $value);
-        }
-        if (!$where) {
+        if ($old === []) {
             throw new ParticipationException('missing_record');
         }
-        $this->db->execute($this->db->prepare('UPDATE %i SET ', $this->table($type)) . $this->assignments($changed) . ' WHERE ' . implode(' AND ', $where));
+        $this->db->execute($this->db->prepare('UPDATE %i SET ', $this->table($type)) . $this->assignments($changed) . ' WHERE ' . $this->db->snapshotPredicate($this->table($type), $old));
         if ($this->db->wpdb->rows_affected !== 1) {
             throw new ParticipationException('stale_record');
         }

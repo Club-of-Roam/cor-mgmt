@@ -42,6 +42,9 @@ final class DonationAdmin
             $record = self::manager()->inspect($id, $actor)['record'];
             if ($record['type'] === 'owner') {
                 $values['owner_link'] = TeamBoundary::value('owner_link');
+                if (isset($_POST['owner_pic'])) {
+                    $values['owner_pic'] = TeamBoundary::value('owner_pic');
+                }
                 if (isset($_POST['remove_image'])) {
                     $values['owner_pic'] = '';
                 }
@@ -104,7 +107,8 @@ final class DonationAdmin
         $context = self::manager()->inspect($id, get_current_user_id());
         $row = $context['record'];
         $editable = \H3_MGMT_Security::can_object('sponsors', 'edit', $id) && !\H3_MGMT_Security::archived((int) $row['race_id']);
-        echo '<p>' . esc_html__('Donation ID', 'h3-mgmt') . ': ' . esc_html((string) $id) . ' · ' . esc_html__('Team', 'h3-mgmt') . ': ' . esc_html($row['team_id'] ?? '') . '</p>';
+        $teamName = $db->scalar($db->prepare('SELECT team_name FROM %i WHERE id=%d', $db->table('h3_mgmt_teams'), (int) $row['team_id']));
+        echo '<p>' . esc_html__('Donation ID', 'h3-mgmt') . ': ' . esc_html((string) $id) . ' · ' . esc_html__('Team', 'h3-mgmt') . ': ' . esc_html($teamName ?? __('Unavailable team', 'h3-mgmt')) . '</p>';
         $fields = \H3_MGMT_Security::nonce('cor-mgmt-donation-admin') . '<input type="hidden" name="sponsor_id" value="' . esc_attr((string) $id) . '"><input type="hidden" name="revision" value="' . esc_attr($context['revision']) . '">';
         if ($row['managed_id'] !== null) {
             echo '<p>' . esc_html__('Observed amount', 'h3-mgmt') . ': ' . esc_html($row['amount_minor'] === null ? __('Pending', 'h3-mgmt') : (new EuroAmount((int) $row['amount_minor']))->format() . ' EUR') . '</p>';
@@ -114,6 +118,7 @@ final class DonationAdmin
             }
             if ($row['type'] === 'owner') {
                 echo '<p><label>' . esc_html__('Website', 'h3-mgmt') . ' <input type="url" name="owner_link" value="' . esc_attr($row['owner_link'] ?? '') . '"></label></p><p><label><input type="checkbox" name="remove_image">' . esc_html__('Remove profile image reference', 'h3-mgmt') . '</label></p>';
+                MediaPicker::field('owner_pic', $row['owner_pic'] ?? '', !$editable);
             }
             echo '<p><label><input type="checkbox" name="visible"' . checked($row['var_show'], '1', false) . '>' . esc_html__('Show publicly after confirmation', 'h3-mgmt') . '</label></p><button class="button button-primary" type="submit">' . esc_html__('Save profile', 'h3-mgmt') . '</button></fieldset></form>';
         } else {
@@ -132,9 +137,9 @@ final class DonationAdmin
     {
         $after = \H3_MGMT_Security::id($_GET['after'] ?? 0);
         $scope = current_user_can('h3_mgmt_view_sponsors') ? '' : $db->prepare(' AND s.team_id IN (SELECT t.id FROM %i t JOIN %i r ON r.id=t.route_id WHERE r.user_id=%d)', $db->table('h3_mgmt_teams'), $db->table('h3_mgmt_routes'), get_current_user_id());
-        $query = $db->prepare("SELECT s.id,s.race_id,s.team_id,s.display_name,d.state,d.amount_minor FROM %i s LEFT JOIN %i d ON d.sponsor_id=s.id WHERE s.id>%d AND (d.sponsor_id IS NOT NULL OR (s.method='Betterplace' AND s.paid=0))", $db->table('h3_mgmt_sponsors'), $db->table('cor_mgmt_donations'), $after);
+        $query = $db->prepare("SELECT s.id,s.race_id,s.team_id,s.display_name,t.team_name,d.state,d.amount_minor FROM %i s LEFT JOIN %i d ON d.sponsor_id=s.id LEFT JOIN %i t ON t.id=s.team_id WHERE s.id>%d AND (d.sponsor_id IS NOT NULL OR (s.method='Betterplace' AND s.paid=0))", $db->table('h3_mgmt_sponsors'), $db->table('cor_mgmt_donations'), $db->table('h3_mgmt_teams'), $after);
         $rows = $db->rows($query . $scope . ' ORDER BY s.id LIMIT 50');
-        echo '<form method="post">' . \H3_MGMT_Security::nonce('cor-mgmt-donation-admin') . '<table class="widefat striped"><thead><tr><th>' . esc_html__('Select', 'h3-mgmt') . '</th><th>ID</th><th>' . esc_html__('Team', 'h3-mgmt') . '</th><th>' . esc_html__('Profile', 'h3-mgmt') . '</th><th>' . esc_html__('Observed amount / review', 'h3-mgmt') . '</th></tr></thead><tbody>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress nonce field.
+        echo '<form method="post">' . \H3_MGMT_Security::nonce('cor-mgmt-donation-admin') . '<p class="cor-bulk-actions"><button class="button" name="donation_action" value="show">' . esc_html__('Show selected', 'h3-mgmt') . '</button><button class="button" name="donation_action" value="hide">' . esc_html__('Hide selected', 'h3-mgmt') . '</button></p><div class="cor-table-scroll" tabindex="0" role="region" aria-label="' . esc_attr__('Donation profiles', 'h3-mgmt') . '"><table class="widefat striped"><thead><tr><th>' . esc_html__('Select', 'h3-mgmt') . '</th><th>ID</th><th>' . esc_html__('Team', 'h3-mgmt') . '</th><th>' . esc_html__('Profile', 'h3-mgmt') . '</th><th>' . esc_html__('Observed amount / review', 'h3-mgmt') . '</th></tr></thead><tbody>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress nonce field.
         foreach ($rows as $row) {
             $id = (int) $row['id'];
             if (!\H3_MGMT_Security::can_object('sponsors', 'view', $id)) {
@@ -146,9 +151,9 @@ final class DonationAdmin
             if ($row['state'] !== null && \H3_MGMT_Security::can_object('sponsors', 'edit', $id) && !\H3_MGMT_Security::archived((int) $row['race_id'])) {
                 echo '<input type="checkbox" name="donation_ids[]" value="' . esc_attr((string) $id) . '" aria-label="' . esc_attr__('Select donation', 'h3-mgmt') . '"><input type="hidden" name="revisions[' . esc_attr((string) $id) . ']" value="' . esc_attr($context['revision']) . '">';
             }
-            echo '</td><td><a href="' . esc_url($url) . '">' . esc_html((string) $id) . '</a></td><td>' . esc_html($row['team_id'] ?? '') . '</td><td>' . esc_html($row['display_name'] ?? '') . '</td><td>' . esc_html($row['state'] === null ? __('Legacy review', 'h3-mgmt') : ($row['amount_minor'] === null ? __('Pending', 'h3-mgmt') : (new EuroAmount((int) $row['amount_minor']))->format() . ' EUR')) . '</td></tr>';
+            echo '</td><td><a href="' . esc_url($url) . '">' . esc_html((string) $id) . '</a></td><td>' . esc_html($row['team_name'] ?? __('Unavailable team', 'h3-mgmt')) . '</td><td>' . esc_html($row['display_name'] ?? '') . '</td><td>' . esc_html($row['state'] === null ? __('Legacy review', 'h3-mgmt') : ($row['amount_minor'] === null ? __('Pending', 'h3-mgmt') : (new EuroAmount((int) $row['amount_minor']))->format() . ' EUR')) . '</td></tr>';
         }
-        echo '</tbody></table><p><button type="submit" class="button" name="donation_action" value="show">' . esc_html__('Show selected', 'h3-mgmt') . '</button> <button type="submit" class="button" name="donation_action" value="hide">' . esc_html__('Hide selected', 'h3-mgmt') . '</button></p></form>';
+        echo '</tbody></table></div><p><button type="submit" class="button" name="donation_action" value="show">' . esc_html__('Show selected', 'h3-mgmt') . '</button> <button type="submit" class="button" name="donation_action" value="hide">' . esc_html__('Hide selected', 'h3-mgmt') . '</button></p></form>';
         if (count($rows) === 50) {
             echo '<a class="button" href="' . esc_url(add_query_arg(['page' => 'cor-mgmt-donations','after' => $rows[49]['id']], admin_url('admin.php'))) . '">' . esc_html__('Next', 'h3-mgmt') . '</a>';
         }

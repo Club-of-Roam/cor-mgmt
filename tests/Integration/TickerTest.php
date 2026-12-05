@@ -370,7 +370,7 @@ final class TickerTest extends TestCase
         });
         try {
             self::assertStringContainsString('No messages sent yet.', do_shortcode('[h3-liveticker race="9909"]'));
-            self::assertStringContainsString('submissions are disabled', do_shortcode('[h3-ticker-message race="999999"]'));
+            self::assertStringContainsString('This event is unavailable.', do_shortcode('[h3-ticker-message race="999999"]'));
             $unknownEvent = do_shortcode('[h3-liveticker race="999999"]');
             self::assertStringContainsString('<h2>Event</h2><h3>Live Ticker</h3>', $unknownEvent);
             self::assertStringContainsString('This event is unavailable.', $unknownEvent);
@@ -392,7 +392,7 @@ final class TickerTest extends TestCase
         $settings['liveticker'] = 1;
         $settings['liveticker_front'] = 0;
         $wpdb->update($wpdb->prefix . 'h3_mgmt_races', ['setting'=>wp_json_encode($settings)], ['id'=>9909]);
-        self::assertStringContainsString('display is disabled', TickerBoundary::feed(['race'=>9909]));
+        self::assertStringContainsString('Ticker is not enabled.', TickerBoundary::feed(['race'=>9909]));
         self::assertTrue(TickerBoundary::allowed($this->actor, 9909, 'comment'));
         self::assertCount(1, $manager->feed(9909));
     }
@@ -419,9 +419,9 @@ final class TickerTest extends TestCase
         self::assertStringContainsString($notice, $html);
         $html = do_shortcode('[h3-liveticker race="9909" show_warning="0"]');
         self::assertStringNotContainsString($notice, $html);
-        self::assertStringContainsString('Ticker display is disabled', $html);
+        self::assertStringContainsString('Ticker is not enabled.', $html);
         $wpdb->update($wpdb->prefix . 'h3_mgmt_races', ['information_text' => wp_json_encode(['27en' => '', '27de' => ''])], ['id' => 9909]);
-        self::assertStringContainsString('Ticker display is disabled', do_shortcode('[h3-liveticker race="9909" show_warning="1"]'));
+        self::assertStringContainsString('Ticker is not enabled.', do_shortcode('[h3-liveticker race="9909" show_warning="1"]'));
     }
     public function testLegacyQueryContextCannotOverrideAnExplicitEvent(): void
     {

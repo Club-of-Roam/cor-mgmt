@@ -27,7 +27,9 @@ final class EventAdmin
             static function (int $race) use ($db): void {
                 (new \Cor\Mgmt\Infrastructure\WordPress\ResponseTemplates($db, Services::get()->clock, static fn (): bool => true))
                     ->seedDefaultsWithinTransaction($race, get_current_user_id());
-            }
+            },
+            DonationSetup::validate(...),
+            static fn (int $race, int $phase) => (new \Cor\Mgmt\Infrastructure\WordPress\PhaseMessages($db, Services::get()->clock))->capture($race, $phase, get_current_user_id())
         );
     }
     /** @return array<string,mixed> */
@@ -52,11 +54,12 @@ final class EventAdmin
                 'liveticker-set' => ['liveticker' => '1'], 'liveticker-unset' => ['liveticker' => '0'],
                 'liveticker-front-set' => ['liveticker_front' => '1'], 'liveticker-front-unset' => ['liveticker_front' => '0'],
                 'donation-set' => ['donation' => '1'], 'donation-unset' => ['donation' => '0'],
+                'phase' => ['status' => TeamBoundary::value('status')],
                 default => throw new EventException('invalid_action'),
-            } + $input;
+            } + array_intersect_key($input, array_flip(['cor_event_revision', 'cor_event_confirm']));
         }
         global $wpdb;
-        $original = $type === 'race' && $id ? (new LegacyEventStore(new Database($wpdb)))->find('race', $id) : [];
+        $original = $id ? (new LegacyEventStore(new Database($wpdb)))->find($type, $id) : [];
         foreach (['start', 'end'] as $date) {
             if ($type !== 'race' || !isset($input[$date])) {
                 continue;
@@ -89,6 +92,14 @@ final class EventAdmin
         }
         foreach (['logo_url', 'betterplace_redirect_link', 'donation_link_link', 'team_overview_link'] as $field) {
             if (isset($input[$field])) {
+                if ($field === 'logo_url') {
+                    try {
+                        $input[$field] = \Cor\Mgmt\Infrastructure\WordPress\ImageReference::selection($input[$field], $original[$field] ?? '');
+                    } catch (\RuntimeException) {
+                        throw new EventException('invalid_image_reference');
+                    }
+                    continue;
+                }
                 $clean = esc_url_raw($input[$field], ['http', 'https']);
                 if ($input[$field] !== '' && $clean === '') {
                     throw new EventException('invalid_url');
@@ -197,6 +208,8 @@ final class EventAdmin
     public static function message(string $code): string
     {
         return match ($code) {
+            'donation_setup_required', 'donation_page_required' => __('Publish and assign a Donations page for this event before enabling donations.', 'h3-mgmt'),
+            'donation_provider_required' => __('Enter a valid Betterplace fundraising-event URL before enabling donations.', 'h3-mgmt'),
             'transactional_storage_required' => __('Participant changes require InnoDB tables, including WordPress users and user metadata. A controlled storage review is required before saving.', 'h3-mgmt'),
             'participation_setup_required' => __('Team and invitation storage requires setup. Open Tools > cor-mgmt system status.', 'h3-mgmt'),
             'stale_record' => __('This record or its race changed. Reload before saving; your changes were not applied.', 'h3-mgmt'),
@@ -214,6 +227,8 @@ final class EventAdmin
             'invalid_number' => __('Enter whole numbers in the numeric fields. Numeric values must not be empty or negative.', 'h3-mgmt'),
             'invalid_name' => __('Enter a name or destination with 1 to 250 characters.', 'h3-mgmt'),
             'invalid_url' => __('Check the link fields and enter valid web addresses.', 'h3-mgmt'),
+            'invalid_image_reference' => __('Select an image from the Media Library, keep the existing reference or remove it.', 'h3-mgmt'),
+            'invalid_color' => __('Enter a six-digit hexadecimal color value without #, or use the color picker.', 'h3-mgmt'),
             'invalid_phase', 'create_in_phase_zero' => __('Create the event in the phase before registration opens.', 'h3-mgmt'),
             'not_permitted' => __('Your account is not allowed to change this event or record.', 'h3-mgmt'),
             'invalid_settings', 'invalid_information' => __('The stored event settings or information texts require review. Existing data is retained.', 'h3-mgmt'),

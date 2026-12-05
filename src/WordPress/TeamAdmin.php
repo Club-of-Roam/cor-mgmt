@@ -70,6 +70,13 @@ final class TeamAdmin
             $languages[$user->ID] = TeamBoundary::language(TeamBoundary::value('member' . $slot . '_language', 'en'));
         }
         $values = TeamBoundary::teamInput();
+        if (isset($_POST['team_picture_url'])) {
+            try {
+                $values['team_pic'] = \Cor\Mgmt\Infrastructure\WordPress\ImageReference::selection(TeamBoundary::value('team_picture_url'), $team['team_pic'] ?? '');
+            } catch (\RuntimeException) {
+                throw new ParticipationException('invalid_upload');
+            }
+        }
         $upload = null;
         if (!empty($_FILES['team_pic']['name'])) {
             if (!\H3_MGMT_Security::can_object('teams', 'edit', $id) || (int) ($race['status'] ?? -1) === 4) {
@@ -123,7 +130,11 @@ final class TeamAdmin
         foreach (['team_name' => __('Team name', 'h3-mgmt'), 'description' => __('Description', 'h3-mgmt'), 'team_phone' => __('Team phone', 'h3-mgmt'), 'donation_goal' => __('Donation goal', 'h3-mgmt')] as $field => $label) {
             $fields[] = ['type' => $field === 'description' ? 'textarea' : 'text','id' => $field,'label' => $label,'value' => $team[$field] ?? ($field === 'donation_goal' ? '0' : '')];
         }
-        $fields[] = ['type' => 'file','id' => 'team_pic','label' => __('Replace team picture', 'h3-mgmt')];
+        if (current_user_can('upload_files')) {
+            $fields[] = ['type' => 'text', 'id' => 'team_picture_url', 'label' => __('Team picture', 'h3-mgmt'), 'value' => $team['team_pic'] ?? ''];
+        } else {
+            $fields[] = ['type' => 'file','id' => 'team_pic','label' => __('Replace team picture', 'h3-mgmt')];
+        }
         foreach (range(1, 5) as $number) {
             /* translators: %d: question number. */
             $fields[] = ['type' => 'textarea','id' => 'meta_' . $number,'label' => sprintf(__('Additional answer %d', 'h3-mgmt'), $number),'value' => $team['meta_' . $number] ?? ''];
@@ -174,6 +185,14 @@ final class TeamAdmin
         $page = min($pages, $page);
         $columns = $participants ? 'SELECT m.*,t.team_name,t.race_id,t.route_id' : 'SELECT t.*';
         $rows = $db->rows($columns . $joins . $where . $db->prepare(' ORDER BY %i.%i', $sortAlias, $sortColumn) . ($ascending ? ' ASC' : ' DESC') . $db->prepare(' LIMIT 50 OFFSET %d', ($page - 1) * 50));
+        $eventNames = [];
+        $routeNames = [];
+        foreach ($db->rows($db->prepare('SELECT id,name FROM %i', $db->table('h3_mgmt_races'))) as $event) {
+            $eventNames[(int) $event['id']] = (string) $event['name'];
+        }
+        foreach ($db->rows($db->prepare('SELECT id,name FROM %i', $db->table('h3_mgmt_routes'))) as $route) {
+            $routeNames[(int) $route['id']] = (string) $route['name'];
+        }
         $title = $participants ? __('Participants', 'h3-mgmt') : __('Teams', 'h3-mgmt');
         echo '<div class="wrap"><h1>' . esc_html($title) . '</h1>';
         if ($message !== '') {
@@ -215,10 +234,17 @@ final class TeamAdmin
             }
             echo '</select> <button class="button" type="submit">' . esc_html__('Apply', 'h3-mgmt') . '</button></p></form>';
         }
-        echo '<table class="widefat striped"><thead><tr><th scope="col">ID</th><th scope="col">' . esc_html__('Team / event / route', 'h3-mgmt') . '</th><th scope="col">' . esc_html($participants ? __('Participant and contact details', 'h3-mgmt') : __('Status', 'h3-mgmt')) . '</th><th scope="col">' . esc_html__('Actions', 'h3-mgmt') . '</th></tr></thead><tbody>';
+        echo '<div class="cor-table-scroll" tabindex="0" role="region" aria-label="' . esc_attr($title) . '"><table class="widefat striped"><thead><tr><th scope="col">ID</th><th scope="col">' . esc_html__('Team / event / route', 'h3-mgmt') . '</th><th scope="col">' . esc_html($participants ? __('Participant and contact details', 'h3-mgmt') : __('Status', 'h3-mgmt')) . '</th>';
+        if ($participants) {
+            foreach (['paid' => __('Payment', 'h3-mgmt'), 'waiver' => __('Waiver', 'h3-mgmt')] as $key => $label) {
+                $url = add_query_arg(['race_filter' => $race, 'route_filter' => $routeFilter, 'complete_filter' => $state, 'sort' => $key, 'direction' => $sort === $key && $ascending ? 'desc' : 'asc'], $base);
+                echo '<th scope="col" aria-sort="' . esc_attr($sort === $key ? ($ascending ? 'ascending' : 'descending') : 'none') . '"><a href="' . esc_url($url) . '">' . esc_html($label) . '</a></th>';
+            }
+        }
+        echo '<th scope="col">' . esc_html__('Actions', 'h3-mgmt') . '</th></tr></thead><tbody>';
         foreach ($rows as $row) {
             $id = (int) $row['id'];
-            echo '<tr><th scope="row">' . esc_html((string) $id) . '</th><td>' . esc_html((string) $row['team_name']) . '<br>' . esc_html__('Event', 'h3-mgmt') . ' ' . esc_html((string) $row['race_id']) . ' / ' . esc_html__('Route', 'h3-mgmt') . ' ' . esc_html((string) $row['route_id']) . '</td><td>';
+            echo '<tr><th scope="row">' . esc_html((string) $id) . '</th><td>' . esc_html((string) $row['team_name']) . '<br>' . esc_html__('Event', 'h3-mgmt') . ' ' . esc_html($eventNames[(int) $row['race_id']] ?? __('Unavailable event', 'h3-mgmt')) . ' / ' . esc_html__('Route', 'h3-mgmt') . ' ' . esc_html($routeNames[(int) $row['route_id']] ?? __('No route assigned', 'h3-mgmt')) . '</td><td>';
             if ($participants) {
                 $person = get_userdata((int) $row['user_id']);
                 echo esc_html($person ? $person->display_name : __('Unavailable account', 'h3-mgmt'));
@@ -230,12 +256,16 @@ final class TeamAdmin
                     }
                 }
                 echo '<br>' . esc_html__('Language', 'h3-mgmt') . ': ' . esc_html((string) $row['language']);
-                echo '<br>' . esc_html__('Payment', 'h3-mgmt') . ': ' . esc_html($row['paid'] === '1' ? __('Confirmed', 'h3-mgmt') : __('Pending', 'h3-mgmt'));
-                echo '<br>' . esc_html__('Waiver', 'h3-mgmt') . ': ' . esc_html($row['waiver'] === '1' ? __('Confirmed', 'h3-mgmt') : __('Pending', 'h3-mgmt'));
             } else {
                 echo esc_html($row['complete'] === '1' ? __('Complete', 'h3-mgmt') : __('Incomplete', 'h3-mgmt'));
             }
-            echo '</td><td>';
+            echo '</td>';
+            if ($participants) {
+                foreach (['paid', 'waiver'] as $key) {
+                    echo '<td>' . esc_html($row[$key] === '1' ? __('Confirmed', 'h3-mgmt') : __('Pending', 'h3-mgmt')) . '</td>';
+                }
+            }
+            echo '<td>';
             if ($participants && \H3_MGMT_Security::phase((int) $row['race_id']) < 3 && \H3_MGMT_Security::can_object('participants', 'edit', $id)) {
                 echo '<label><input type="checkbox" name="bulk[]" form="cor-participant-bulk" value="' . esc_attr((string) $id) . '"> ' . esc_html__('Select participant', 'h3-mgmt') . '</label>' ;
                 self::button($base, 'participants', $id, $row['paid'] === '1' ? 'unpaid' : 'paid', $row['paid'] === '1' ? __('Undo payment confirmation', 'h3-mgmt') : __('Confirm payment', 'h3-mgmt'));
@@ -248,7 +278,15 @@ final class TeamAdmin
             }
             echo '</td></tr>';
         }
-        echo '</tbody></table><p>';
+        echo '</tbody></table></div>';
+        if ($participants) {
+            echo '<p class="cor-bulk-actions"><label for="cor-bulk-action-bottom">' . esc_html__('Selected participants', 'h3-mgmt') . '</label> <select id="cor-bulk-action-bottom" name="bulk_todo" form="cor-participant-bulk">';
+            foreach (['bulk-paid' => __('Confirm payment', 'h3-mgmt'), 'bulk-unpaid' => __('Undo payment confirmation', 'h3-mgmt'), 'bulk-waiver-set' => __('Confirm waiver', 'h3-mgmt'), 'bulk-waiver-unset' => __('Undo waiver confirmation', 'h3-mgmt')] as $action => $label) {
+                echo '<option value="' . esc_attr($action) . '">' . esc_html($label) . '</option>';
+            }
+            echo '</select><button class="button" type="submit" form="cor-participant-bulk" name="bulk_position" value="bottom">' . esc_html__('Apply', 'h3-mgmt') . '</button></p>';
+        }
+        echo '<p>';
         /* translators: 1: current page, 2: total pages, 3: record count. */
         echo esc_html(sprintf(__('Page %1$d of %2$d (%3$d records)', 'h3-mgmt'), $page, $pages, $count));
         foreach ([-1 => __('Previous', 'h3-mgmt'),1 => __('Next', 'h3-mgmt')] as $offset => $label) {

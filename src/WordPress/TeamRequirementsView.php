@@ -30,7 +30,13 @@ final class TeamRequirementsView
             return wp_kses_post(is_string($value) && trim($value) !== '' ? $value : ($defaults[$id . $language] ?? $defaults[$id . 'en'] ?? ''));
         };
         if ($phase->value >= RacePhase::Started->value) {
-            echo '<p>' . esc_html__('Participation status was fixed at race start. Contact the organizers if a correction is needed.', 'h3-mgmt') . '</p></section>';
+            echo '<p>' . esc_html__('Participation status was fixed at race start. Contact the organizers if a correction is needed.', 'h3-mgmt') . '</p>';
+            if ($phase === RacePhase::Started && ($team['complete'] ?? '0') === '1' && ($race['donation'] ?? '0') === '1') {
+                echo '<ul class="homework-list">';
+                self::support($race, $team, $repository);
+                echo '</ul>';
+            }
+            echo '</section>';
             return;
         }
         $profiles = [];
@@ -56,23 +62,20 @@ final class TeamRequirementsView
         self::task($text(33), count($members) > 1 || $pending);
         $checks = ['waiver' => [34, 35], 'paid' => [28, 29], 'shirt_size' => [36, 37], 'public_mobile_inf' => [38, 39]];
         foreach ($checks as $key => [$ownText, $othersText]) {
-            $ownMet = false;
-            $others = [];
-            $enabled = false;
             foreach ($report['members'] as $member) {
                 if (!array_key_exists($key, $member['requirements'])) {
                     continue;
                 }
-                $enabled = true;
+                $profile = $profiles[$member['user_id']] ?? [];
+                $name = trim(($profile['first_name'] ?? '') . ' ' . ($profile['last_name'] ?? ''));
+                /* translators: %d: participant account identifier. */
+                $name = $name !== '' ? $name : sprintf(__('Participant #%d', 'h3-mgmt'), $member['user_id']);
                 if ($member['user_id'] === get_current_user_id()) {
-                    $ownMet = $member['requirements'][$key];
+                    $label = esc_html__('You', 'h3-mgmt') . ': ' . $text($ownText);
                 } else {
-                    $others[] = $member['requirements'][$key];
+                    $label = esc_html($name) . ': ' . $text($othersText);
                 }
-            }
-            if ($enabled) {
-                self::task($text($ownText), $ownMet);
-                self::task($text($othersText), $others !== [] && !in_array(false, $others, true));
+                self::task($label, $member['requirements'][$key]);
             }
         }
         echo '</ul>';
@@ -88,7 +91,9 @@ final class TeamRequirementsView
                 $route = $repository->find('route', (int) ($team['route_id'] ?? 0));
                 self::task($route !== [] ? esc_html__('Starting point chosen', 'h3-mgmt') . ': ' . esc_html((string) $route['name']) : esc_html__('You may pick your starting point now!', 'h3-mgmt'), $route !== []);
             }
-            self::support($race, $team, $repository);
+            if (($race['donation'] ?? '0') === '1') {
+                self::support($race, $team, $repository);
+            }
         } else {
             self::task(esc_html__('Your team has not yet completed the registration process...', 'h3-mgmt'), false);
             if (($race['startingpoint'] ?? '1') === '1') {

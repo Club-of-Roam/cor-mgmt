@@ -349,7 +349,7 @@ final class TeamManager
             $id = (int) $member['team_id'];
             if (!isset($seen[$id])) {
                 $team = $this->store->find('team', $id);
-                if ($team) {
+                if ($team && !$this->store->archived((int) $team['race_id'])) {
                     $this->refresh($this->race((int) $team['race_id']), $id);
                 }
                 $seen[$id] = true;
@@ -686,7 +686,11 @@ final class TeamManager
                 }
                 $race = $this->race((int) $team['race_id']);
                 $this->permit('confirm', $race, true);
+                if (($member[$field] ?? '0') === ($value ? '1' : '0')) {
+                    continue;
+                }
                 $this->store->update('teammate', $member, [$field => $value ? '1' : '0']);
+                $this->events[] = ['action' => $field === 'paid' ? ($value ? 'package-paid' : 'package-paid-revoked') : ($value ? 'waiver-reached' : 'waiver-revoked'), 'team' => (int) $team['id'], 'user' => (int) $member['user_id']];
                 $teams[(int) $team['id']] = $race;
             }
             foreach ($teams as $id => $race) {

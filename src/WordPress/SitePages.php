@@ -17,6 +17,8 @@ final class SitePages
         'ticker' => 'h3-liveticker',
         'map' => 'h3-ticker-map',
         'donations' => 'h3-sponsoring-form',
+        'entry' => 'h3-submit-rankings',
+        'send' => 'h3-ticker-message',
     ];
 
     public static function register(): void
@@ -180,8 +182,8 @@ final class SitePages
                 }
                 $id = $owned ? (int) $owned[0] : wp_insert_post([
                     'post_type' => 'page', 'post_status' => 'draft',
-                    /* translators: 1: event ID, 2: page function. */
-                    'post_title' => sprintf(__('Event %1$d: %2$s', 'h3-mgmt'), $race, self::label($kind)),
+                    /* translators: 1: event name, 2: page function. */
+                    'post_title' => sprintf(__('%1$s: %2$s', 'h3-mgmt'), $db->scalar($db->prepare('SELECT name FROM %i WHERE id=%d', $db->table('h3_mgmt_races'), $race)) ?? __('Event', 'h3-mgmt'), self::label($kind)),
                     'post_content' => $content, 'meta_input' => ['_cor_mgmt_page' => $race . ':' . $kind],
                 ], true);
                 if (is_wp_error($id) || !$id) {
@@ -219,6 +221,8 @@ final class SitePages
             'ticker' => __('Live Ticker', 'h3-mgmt'),
             'map' => __('Ticker Map', 'h3-mgmt'),
             'donations' => __('Donations', 'h3-mgmt'),
+            'entry' => __('Enter results', 'h3-mgmt'),
+            'send' => __('Write a ticker message', 'h3-mgmt'),
             default => throw new RuntimeException('invalid_page_operation'),
         };
     }

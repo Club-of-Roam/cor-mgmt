@@ -1,5 +1,7 @@
 # cor-mgmt / HitchHikingHub Management
 
+Gesamtüberarbeitung 2.0, 2026-12-05: Umsetzungsdurchlauf und automatisierte Nachprüfung abgeschlossen; gemeinsame Wiederabnahme offen. Backendbedienung, Einladungen/Homework, kontrollierte Phasenmails, gemeinsame öffentliche Live-/Archivansichten, Tickerablauf, Eventarchivierung und einmaliger eigener Bestandsassistent sind überarbeitet. Maßgeblich sind [Umsetzungsbericht](docs/renewed-implementation.md), [erneute Abnahmeliste](docs/renewed-acceptance.md) und die aktuellen [Prüfbelege](docs/verification.md). Frühere unten aufgeführte ZIP-/Sichtprüfungen gelten nicht automatisch für diesen Stand. Betterplace-Clientzugang bleibt extern offen; bis dahin gilt der bestehende Kommentarcode-Weg. Die freigegebene Wertung ab Platz 13 ist umgesetzt: null Platzierungspunkte, bestehende Boni bleiben erhalten. Eigene synthetische Abnahmedaten sind vorbereitet; vorhandene Events bleiben unverändert. Keine Releasefreigabe und kein Commit/Push.
+
 WordPress-Plugin für Veranstaltungen, Teams, Teilnahme, Ranglisten, Spenden und Liveticker.
 
 **Bestand:** Plugin 1.2.10, Schema 2.8. **Ziel:** 2.0.0 für die jeweils neueste stabile PHP-Version bei vollständiger Unterstützung ab PHP 8.2. Kompatibilitätsvertrag und Zielmatrix: [Masterplan](docs/masterplan.md).

@@ -44,7 +44,21 @@ final class ArchiveFrontend
         }
         $team = $teams[0];
         $route = $archive->row($id, 'route', (int) $team['route_id']);
-        return ['team_id' => $team['id'], 'team_name' => $team['team_name'], 'route_id' => $team['route_id'], 'route_name' => $route['name'] ?? '', 'color_code' => $route['color_code'] ?? ''];
+        $users = array_column($archive->all($id, 'user'), null, 'ID');
+        $firstNames = [];
+        foreach ($archive->all($id, 'usermeta') as $meta) {
+            if ($meta['meta_key'] === 'first_name') {
+                $firstNames[$meta['user_id'] ?? ''] = $meta['meta_value'];
+            }
+        }
+        $names = [];
+        foreach ($archive->all($id, 'teammate') as $member) {
+            if ($member['team_id'] === $team['id']) {
+                $user = $member['user_id'] ?? '';
+                $names[] = trim($firstNames[$user] ?? '') ?: ($users[$user]['display_name'] ?? __('Former participant', 'h3-mgmt'));
+            }
+        }
+        return ['team_id' => $team['id'], 'team_name' => $team['team_name'], 'route_id' => $team['route_id'], 'route_name' => $route['name'] ?? '', 'color_code' => $route['color_code'] ?? '', 'logo_url' => $route['logo_url'] ?? '', 'members' => implode(' & ', $names)];
     }
 
     private const TAGS = ['h3-teams','h3-rand-team','h3-ranking-table','h3-stages','h3-stages-isotope','h3-event-statistics',
@@ -88,6 +102,12 @@ final class ArchiveFrontend
     /** @param array<string,mixed> $args */
     private static function render(Archive $archive, string $id, int $race, string $tag, array $args): string
     {
+        if ($tag === 'h3-teams') {
+            return (new PublicTeams($race))->render($args);
+        }
+        if ($tag === 'h3-ranking-table') {
+            return PublicRanking::render($race, $args);
+        }
         if (in_array($tag, ['h3-team-dashboard','h3-team-dashboard-homework','h3-submit-rankings','h3-sponsoring-form'], true)) {
             return '<p>' . esc_html__('This race has ended. Its archive is read-only.', 'h3-mgmt') . '</p>';
         }
@@ -105,85 +125,7 @@ final class ArchiveFrontend
         ob_start();
         try {
             echo '<section class="cor-mgmt-archive" data-archive="' . esc_attr($id) . '"><p>' . esc_html__('Race archive — frozen results and content', 'h3-mgmt') . '</p>';
-            if ($tag === 'h3-ranking-table') {
-                usort($complete, static fn (array $a, array $b): int => (int) $b['total_points'] <=> (int) $a['total_points']);
-                $previous = $archive->all($id, 'cor_mgmt_scoring_profiles') ? null : 999;
-                $rank = 0;
-                $skip = 1;
-                $routePrevious = $routeRanks = $routeSkips = [];
-                $top = is_scalar($args['top'] ?? null) ? max(0, (int) $args['top']) : 0;
-                $showStages = (string) ($args['show_stages'] ?? '1') !== '0';
-                $settings = json_decode($archive->row($id, 'race', $race)['setting'] ?? '', true);
-                $stageRows = array_column($archive->all($id, 'stage'), null, 'id');
-                $stageNumbers = range(1, 6);
-                $storedPoints = [];
-                foreach ($archive->all($id, 'cor_mgmt_results') as $result) {
-                    $number = (int) ($stageRows[$result['stage_id'] ?? '']['number'] ?? 0);
-                    if ($number > 0 && $number <= 255) {
-                        $stageNumbers[] = $number;
-                        $storedPoints[$result['team_id'] ?? ''][$number] = $result['points'];
-                    }
-                }
-                $stageNumbers = array_values(array_unique($stageNumbers));
-                sort($stageNumbers, SORT_NUMERIC);
-                if (!empty($args['show_title'])) {
-                    echo '<h2>' . esc_html($archive->row($id, 'race', $race)['name'] ?? '') . '</h2>';
-                }
-                if ((string) ($args['show_nav'] ?? '1') !== '0') {
-                    echo '<nav aria-label="' . esc_attr__('Routes', 'h3-mgmt') . '"><a href="' . esc_url(remove_query_arg('ranking_route')) . '">' . esc_html__('All routes', 'h3-mgmt') . '</a> ';
-                    foreach ($routes as $route) {
-                        echo '<a href="' . esc_url(add_query_arg('ranking_route', $route['id'])) . '">' . esc_html($route['name'] ?? '') . '</a> ';
-                    }
-                    echo '</nav>';
-                }
-                echo '<table><thead><tr><th>' . esc_html__('Rank', 'h3-mgmt') . '</th><th>' . esc_html__('Team', 'h3-mgmt') . '</th><th>' . esc_html__('Route', 'h3-mgmt') . '</th><th>' . esc_html__('Route rank', 'h3-mgmt') . '</th><th>' . esc_html__('Points', 'h3-mgmt') . '</th>';
-                if ($showStages) {
-                    foreach ($stageNumbers as $stage) {
-                        echo '<th>' . esc_html__('Stage', 'h3-mgmt') . ' ' . esc_html((string) $stage) . '</th>';
-                    }
-                }
-                echo '</tr></thead><tbody>';
-                foreach ($complete as $position => $team) {
-                    if ($top && $position >= $top) {
-                        break;
-                    }
-                    $points = (int) $team['total_points'];
-                    if ($previous === null || $previous > $points) {
-                        $rank += $skip;
-                        $skip = 1;
-                    } else {
-                        ++$skip;
-                    }
-                    $previous = $points;
-                    $routeKey = $team['route_id'] ?? '';
-                    if (!array_key_exists($routeKey, $routePrevious)) {
-                        $routePrevious[$routeKey] = $archive->all($id, 'cor_mgmt_scoring_profiles') ? null : 999;
-                        $routeRanks[$routeKey] = 0;
-                        $routeSkips[$routeKey] = 1;
-                    }
-                    if ($routePrevious[$routeKey] === null || $routePrevious[$routeKey] > $points) {
-                        $routeRanks[$routeKey] += $routeSkips[$routeKey];
-                        $routeSkips[$routeKey] = 1;
-                    } else {
-                        ++$routeSkips[$routeKey];
-                    }
-                    $routePrevious[$routeKey] = $points;
-                    echo '<tr><td>' . esc_html((string) $rank) . '</td><td>' . esc_html($team['team_name'] ?? '') . '</td><td>' . esc_html($routes[$routeKey]['name'] ?? '') . '</td><td>' . esc_html((string) $routeRanks[$routeKey]) . '</td><td>' . esc_html((string) $points) . '</td>';
-                    if ($showStages) {
-                        foreach ($stageNumbers as $stage) {
-                            $placing = (int) ($team['rank_stage_' . $stage] ?? 0);
-                            $extra = (int) ($team['extra_stage_' . $stage] ?? 0)
-                                + ((int) ($team['amount_extra_stage_' . $stage] ?? 0) === 1 ? (int) ($settings['extra_point_amount'] ?? 0) : 0)
-                                + (int) ($team['vary_extra_stage_' . $stage] ?? 0);
-                            $legacyDisplay = [0 => 0, 1 => 20, 2 => 17, 3 => 14, 4 => 12, 5 => 10, 6 => 8, 7 => 6, 8 => 5, 9 => 4, 10 => 3, 11 => 2, 12 => 1, 99 => 'disq.'];
-                            $display = $storedPoints[$team['id'] ?? ''][$stage] ?? ((string) ($legacyDisplay[$placing] ?? $placing) . ($extra ? ' (+' . $extra . ')' : ''));
-                            echo '<td>' . esc_html($display) . '</td>';
-                        }
-                    }
-                    echo '</tr>';
-                }
-                echo '</tbody></table>';
-            } elseif (in_array($tag, ['h3-stages','h3-stages-isotope'], true)) {
+            if (in_array($tag, ['h3-stages','h3-stages-isotope'], true)) {
                 echo '<ol>';
                 foreach ($archive->all($id, 'stage') as $stage) {
                     if (!$selectedRoute || (int) $stage['route_id'] === $selectedRoute) {

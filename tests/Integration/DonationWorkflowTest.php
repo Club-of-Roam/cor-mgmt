@@ -32,6 +32,8 @@ final class DonationWorkflowTest extends TestCase
         $this->db=new Database($wpdb);
         $wpdb->insert($this->db->table('h3_mgmt_races'),['id'=>700,'name'=>'Synthetic donation','setting'=>json_encode(['status'=>1,'donation'=>1,'kind_of_donation_tool'=>0,'team_overview_link'=>'/teams','betterplace_redirect_link'=>'https://www.betterplace.org/de/fundraising-events/123-synthetic']),'information_text'=>'{}']);
         foreach([710,711] as $id){$wpdb->insert($this->db->table('h3_mgmt_teams'),['id'=>$id,'race_id'=>700,'team_name'=>'<Synthetic '.$id.'>']);}
+        $page = wp_insert_post(['post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Synthetic donation page', 'post_content' => \Cor\Mgmt\WordPress\SitePages::content(700, 'donations')]);
+        update_option('cor_mgmt_pages_700', ['donations' => $page], false);
         $GLOBALS['cor_test_mail']=[];
     }
     protected function tearDown():void

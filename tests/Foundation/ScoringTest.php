@@ -28,9 +28,16 @@ final class ScoringTest extends TestCase
         self::assertSame(5, Scoring::points(['rank'=>99,'one'=>0,'fixed'=>1,'variable'=>0],$rules,1));
         self::assertSame(13, Scoring::points(['rank'=>0,'one'=>1,'fixed'=>1,'variable'=>7],self::RULES,6));
     }
+    public function testLaterPlacementsHaveZeroBasePointsAndKeepTheExistingBonuses(): void
+    {
+        foreach ([13, 14, 98, 99, 100, 256, 65535] as $rank) {
+            self::assertSame(0, Scoring::points(['rank' => $rank, 'one' => 0, 'fixed' => 0, 'variable' => 0], self::RULES, 1));
+            self::assertSame(13, Scoring::points(['rank' => $rank, 'one' => 1, 'fixed' => 1, 'variable' => 7], self::RULES, 6));
+        }
+    }
     public static function invalid(): array
     {
-        return [[13,0,0,0,1],[-1,0,0,0,1],[1,2,0,0,1],[1,0,2,0,1],[1,0,0,256,6],[1,0,0,-1,6],[1,0,0,1,5],[1,0,0,0,0]];
+        return [[65536,0,0,0,1],[-1,0,0,0,1],[1,2,0,0,1],[1,0,2,0,1],[1,0,0,256,6],[1,0,0,-1,6],[1,0,0,1,5],[1,0,0,0,0]];
     }
     #[DataProvider('invalid')]
     public function testInvalidInputsDoNotBecomePoints(int $rank,int $one,int $fixed,int $variable,int $stage): void

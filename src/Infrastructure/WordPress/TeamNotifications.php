@@ -39,7 +39,8 @@ final class TeamNotifications
                 $event['code'] = $source['code'];
                 $action = 'invitation';
             }
-            if (!$race || !in_array($action, ['team-creation','invitation','joined','publishable'], true)) {
+            $confirmation = in_array($action, ['package-paid', 'package-paid-revoked', 'waiver-reached', 'waiver-revoked'], true);
+            if (!$race || (!in_array($action, ['team-creation','invitation','joined','publishable'], true) && !$confirmation)) {
                 throw new CommunicationException('invalid_team_notification');
             }
             $members = $repo->related('teammate', 'team_id', (string) $team['id']);
@@ -66,7 +67,7 @@ final class TeamNotifications
             }
             foreach ($members as $member) {
                 $user = (int) $member['user_id'];
-                if ($action === 'team-creation' && $user !== $actor) {
+                if (($action === 'team-creation' || $confirmation) && $user !== $actor) {
                     continue;
                 }
                 $recipient = $repo->find('user', $user);

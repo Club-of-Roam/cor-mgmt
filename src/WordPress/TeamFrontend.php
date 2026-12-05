@@ -121,21 +121,34 @@ final class TeamFrontend
         $code = isset($_POST['invitation']) && is_string($_POST['invitation']) ? wp_unslash($_POST['invitation'])
             : (isset($_GET['invitation']) && is_string($_GET['invitation']) ? wp_unslash($_GET['invitation']) : '');
         $joining = false;
+        $invitationNotice = '';
         if (!$own && $code !== '') {
             try {
+                if ($phase !== RacePhase::RegistrationOpen) {
+                    throw new \Cor\Mgmt\Application\Teams\ParticipationException('phase_locked');
+                }
                 $token = $manager->invitation($code, $raceId);
+                if (strcasecmp((string) $token['email'], wp_get_current_user()->user_email) !== 0) {
+                    throw new \Cor\Mgmt\Application\Teams\ParticipationException('invalid_invitation');
+                }
                 $team = $repo->find('team', (int) $token['team_id']);
+                if (count($repo->related('teammate', 'team_id', (string) $token['team_id'])) >= (int) ($settings['num_teammember'] ?? 3)) {
+                    throw new \Cor\Mgmt\Application\Teams\ParticipationException('team_full');
+                }
                 $joining = true;
             } catch (\Throwable $error) {
-                $message = TeamBoundary::message($error);
-                $errorCode = TeamBoundary::errorCode($error);
+                $invitationNotice = match (TeamBoundary::errorCode($error)) {
+                    'phase_locked' => __('Registration is closed. This invitation cannot be accepted now.', 'h3-mgmt'),
+                    'team_full' => __('This invitation cannot be accepted because the team is full.', 'h3-mgmt'),
+                    default => __('This invitation is no longer available for this account. Contact the team for a new invitation.', 'h3-mgmt'),
+                };
             }
         }
         echo '<section class="cor-team-dashboard"><h2>' . esc_html((string) $race['name']) . '</h2><h3>' . esc_html__('Team Dashboard', 'h3-mgmt') . '</h3><p>' . esc_html(EventList::phaseLabel($phase->value)) . '</p>';
         if ($message !== '') {
             $failed = $errorCode !== '';
             echo '<div class="cor-team-feedback cor-team-feedback--' . ($failed ? 'error' : 'success') . '" role="' . ($failed ? 'alert' : 'status') . '"><p><strong>' . esc_html($failed ? __('Changes not saved.', 'h3-mgmt') : __('Success.', 'h3-mgmt')) . '</strong> ' . esc_html($message) . '</p>';
-            if ($failed) {
+            if ($failed && !in_array($errorCode, ['required_names', 'invalid_invitation', 'phase_locked', 'team_full', 'route_full', 'stale_record', 'invalid_email'], true)) {
                 echo '<p>' . esc_html__('Error code:', 'h3-mgmt') . ' <code>' . esc_html($errorCode) . '</code></p>';
             }
             echo '</div>';
@@ -158,8 +171,27 @@ final class TeamFrontend
             $profile = array_replace($profile, array_intersect_key($posted, array_flip(array_diff(\Cor\Mgmt\Infrastructure\WordPress\ParticipationRepository::PROFILE_FIELDS, ['birthday', 'cor_mgmt_avatar']))));
             $birthday = $posted['birthday'] ?? $birthday;
         }
+        if (!$own && $code !== '') {
+            if (!$joining) {
+                echo '<div class="cor-team-feedback cor-team-feedback--info" role="status"><p>' . esc_html($invitationNotice) . '</p></div>';
+            } else {
+                /* translators: %s: invited team name. */
+                echo '<section class="cor-invitation-accept"><h4>' . esc_html__('Team invitation', 'h3-mgmt') . '</h4><p>' . esc_html(sprintf(__('Accept the invitation to %s.', 'h3-mgmt'), (string) $team['team_name'])) . '</p><form method="post">';
+                wp_nonce_field('cor-mgmt-team-' . $raceId, 'cor_mgmt_nonce', false);
+                echo '<input type="hidden" name="submitted" value="1"><input type="hidden" name="invitation" value="' . esc_attr($code) . '"><input type="hidden" name="cor_team_revision" value="' . esc_attr($manager->revision($raceId, 0)) . '">';
+                foreach (['first_name' => __('First name', 'h3-mgmt'), 'last_name' => __('Last name', 'h3-mgmt')] as $key => $label) {
+                    if (trim($repo->profile($user)[$key] ?? '') === '') {
+                        self::field($key, $label, $profile[$key] ?? '', false, required: true, invalid: $errorCode === 'required_names');
+                    }
+                }
+                echo '<p><button type="submit">' . esc_html__('Accept invitation', 'h3-mgmt') . '</button></p></form></section>';
+            }
+            echo '<p><a href="' . esc_url(TeamPortal::url($raceId)) . '">' . esc_html__('Open Team Dashboard', 'h3-mgmt') . '</a></p></section>';
+            return;
+        }
         $members = $own ? $repo->related('teammate', 'team_id', (string) $own['id']) : [];
         if ($own) {
+            echo TickerBoundary::sendLink($raceId); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped native link with event permissions.
             echo '<h3>' . esc_html((string) $own['team_name']) . '</h3><p>' . esc_html($own['complete'] === '1' ? __('Team requirements fulfilled', 'h3-mgmt') : __('Team requirements still incomplete', 'h3-mgmt')) . '</p><ul>';
             foreach ($members as $member) {
                 $person = get_userdata((int) $member['user_id']);
@@ -203,7 +235,14 @@ final class TeamFrontend
                 if (($settings['question_' . $number . '_invisible'] ?? '0') === '1') {
                     continue;
                 }
-                $label = is_array($texts) && is_string($texts[$number . $language] ?? null) ? wp_strip_all_tags($texts[$number . $language]) : (string) $number;
+                $label = is_array($texts) && is_string($texts[$number . $language] ?? null) ? trim(wp_strip_all_tags($texts[$number . $language])) : '';
+                if ($label === '') {
+                    if (trim((string) ($team['meta_' . $number] ?? '')) === '' || ($number === 4 && ($team['meta_4'] ?? '0') === '0')) {
+                        continue;
+                    }
+                    /* translators: %d: configured team answer number with a missing question label. */
+                    $label = sprintf(__('Additional team answer %d', 'h3-mgmt'), $number);
+                }
                 if ($number === 4) {
                     $options = ['0' => '-'];
                     foreach (range(1, 4) as $option) {
@@ -288,6 +327,8 @@ final class TeamFrontend
             echo '<p><button type="submit">' . esc_html__('Create invitations', 'h3-mgmt') . '</button></p></form>';
         } else {
             echo '<p>' . esc_html__('Registration is closed. Invitations cannot be created or accepted now.', 'h3-mgmt') . '</p>';
+            echo '</section>';
+            return;
         }
         $pending = $manager->pending($race, get_current_user_id());
         echo '<h5>' . esc_html__('Pending invitations', 'h3-mgmt') . '</h5>';
@@ -297,14 +338,12 @@ final class TeamFrontend
             echo '<ul>';
             foreach ($pending as $invitation) {
                 echo '<li>' . esc_html($invitation['email']);
-                if ($phase === RacePhase::RegistrationOpen) {
-                    echo '<div class="cor-invitation-actions"><form method="post">';
-                    wp_nonce_field('cor-mgmt-team-' . $race, 'cor_mgmt_nonce', false);
-                    echo '<input type="hidden" name="todo" value="resend-invitation"><input type="hidden" name="invitation_email" value="' . esc_attr($invitation['email']) . '"><input type="hidden" name="invitation_request" value="' . esc_attr(bin2hex(Services::get()->random->bytes(16))) . '"><input type="hidden" name="cor_team_revision" value="' . esc_attr($manager->revision($race, (int) $team['id'])) . '"><button type="submit">' . esc_html__('Resend invitation', 'h3-mgmt') . '</button></form>';
-                    echo '<form method="post">';
-                    wp_nonce_field('cor-mgmt-team-' . $race, 'cor_mgmt_nonce', false);
-                    echo '<input type="hidden" name="todo" value="cancel-invitation"><input type="hidden" name="invitation_email" value="' . esc_attr($invitation['email']) . '"><button type="submit">' . esc_html__('Revoke invitation', 'h3-mgmt') . '</button></form></div>';
-                }
+                echo '<div class="cor-invitation-actions"><form method="post">';
+                wp_nonce_field('cor-mgmt-team-' . $race, 'cor_mgmt_nonce', false);
+                echo '<input type="hidden" name="todo" value="resend-invitation"><input type="hidden" name="invitation_email" value="' . esc_attr($invitation['email']) . '"><input type="hidden" name="invitation_request" value="' . esc_attr(bin2hex(Services::get()->random->bytes(16))) . '"><input type="hidden" name="cor_team_revision" value="' . esc_attr($manager->revision($race, (int) $team['id'])) . '"><button type="submit">' . esc_html__('Resend invitation', 'h3-mgmt') . '</button></form>';
+                echo '<form method="post">';
+                wp_nonce_field('cor-mgmt-team-' . $race, 'cor_mgmt_nonce', false);
+                echo '<input type="hidden" name="todo" value="cancel-invitation"><input type="hidden" name="invitation_email" value="' . esc_attr($invitation['email']) . '"><button type="submit">' . esc_html__('Revoke invitation', 'h3-mgmt') . '</button></form></div>';
                 echo '</li>';
             }
             echo '</ul>';

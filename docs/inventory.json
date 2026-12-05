@@ -11,11 +11,11 @@
     "admin/class-h3-mgmt-admin.php": "7ad4b9824bee0c855ff53b7ad87299e39feebc7f391f535d39c6115dd4c0e5cc",
     "h3-management.php": "d7f2b8bbd7b6d8b3c031da52680e99c250f6e3a442a3e6c589da22cb8b3f5edc",
     "includes/class-h3-mgmt-mailer.php": "bbef4a436965980f791209c322a3f244eda55af4b7fa2a4843b97e919a5b2331",
-    "includes/class-h3-mgmt-maintenance.php": "3b5d9e568b5e14a1145096c371a450963a374945e5b7f90c19415ba000150833",
+    "includes/class-h3-mgmt-maintenance.php": "e33baa9d3696562ac6ace566c4f1d038556ea8dd460c0982111546ceff933bc1",
     "includes/class-h3-mgmt-media.php": "2db8d718e8d70be69ff1f74c583f9bfda5f1b3a584d9ddf96782196d6e6d2800",
     "includes/class-h3-mgmt-profile.php": "2e672efdc41a3dee9b1cb6b026765435d8c845669e4331d514c1b38ac71bea12",
-    "includes/class-h3-mgmt-races.php": "7adb9d386cabc484256b69549c0a7ad51da014e4f56703f76387ca78f4d99317",
-    "includes/class-h3-mgmt-security.php": "a578853685864233a3eb4dc233d8e07641eedc5673f7dbbec621524fc7f4978f",
+    "includes/class-h3-mgmt-races.php": "659625ffaa7306e305d10a236a12784d395ae618c45b525701e69023b50d0057",
+    "includes/class-h3-mgmt-security.php": "8cae2e04a374c0601456884a5b8d635173a81a95df391cd054e44bd1eace2dc0",
     "includes/class-h3-mgmt-sponsors.php": "1cad035767c0c3e876d54c25cdd7725fee088431ca3c7578ec995304408420ac",
     "includes/class-h3-mgmt-teams.php": "a806e90c647ff49a0f01fe3d1f6e9caf54590cc2919ae487dd4cd4b87fe784d4",
     "includes/class-h3-mgmt-ticker.php": "2ff7d33e49ba9975caaa6dc431e678b7bd16e9b422ad84e517d63b41a39b68d7",
@@ -32,7 +32,7 @@
     "src/Application/Contracts/RandomSource.php": "bd6f5df141057e0e96ffb5dac833ac6e9b0b591e04b403f1a0a1aef8571ad110",
     "src/Application/Donations/DonationException.php": "357f898808285c4d6d146f8a1036576c2a72437173d8a50d729fe73e774fffa1",
     "src/Application/Donations/DonationProof.php": "1311377cf60cc9f67c2b036f199526f0d6eed70c1e1a2d70aaed60983bbe9ae5",
-    "src/Application/Events/EventEditor.php": "7c30858f8e5bb409c5e415c28ed3b7bbb1f11bfc8e0bddf2de95194c8b7ad34f",
+    "src/Application/Events/EventEditor.php": "9588f7373846cd4ffdb1894ac8272068afad7b29ca56f0d32c6c4dde9e33c69d",
     "src/Application/Events/EventException.php": "09f8595009cdc82b4cb6e0ee857bdcebd86d90138dfc99995ca2183067131594",
     "src/Application/Events/EventStore.php": "1e6fe2f17003268527a7fd26abe1b1819bceb7dd8796616b8a355a2d7970ede7",
     "src/Application/HttpResponse.php": "65385b58c5fe9acfb37f8bef65679abf29dcd75625cfc9016e8c7dd6eedcf6d7",
@@ -44,15 +44,15 @@
     "src/Application/Results/HistoricalComparison.php": "03a2f25fbbff591fedb530df40fba4713ae34098e07f0673d7859acfe8687521",
     "src/Application/Results/ResultContext.php": "b50e5801431238dc3843d091dbb718457d258b525775894dbdddd52fcd670cdd",
     "src/Application/Results/ResultException.php": "a1203c685f0f0ac451abce24cb21dff34d0b0134a4c49df1e747d2484ab948e2",
-    "src/Application/Results/ResultManager.php": "636fb90eaea857a8da6948b2a15cb263b555bd8d96bccb6ec3d9b032561ba85d",
-    "src/Application/Results/ResultStore.php": "26534c74b646febbfcdd3a973b60a643ed78337a112e249d795d7e336c2c2ea6",
+    "src/Application/Results/ResultManager.php": "863b02e2f55ff67a2f35412af4763abd18eae125c345a805cbc4bbd41c5dd2db",
+    "src/Application/Results/ResultStore.php": "87a27448dd611b5fc5d745ae2f6a5a865d6b1c3a7442f56206f2cfb76972d691",
     "src/Application/Runtime.php": "0f795993484b79f49c198078476cb9bd5a6230a7f7f7f77752b644e277156cf3",
     "src/Application/Teams/ParticipationException.php": "3b57dbfe6a5a9314fc080d5a18e4eb24b0a2f30d215362ba9e0a1b7196b30866",
-    "src/Application/Teams/ParticipationStore.php": "2cb7bd2c4328651ad96f72a6bf3b42c61b22b9262d879ab5d0122f5251198e35",
-    "src/Application/Teams/TeamManager.php": "0243204f4d65f4b3a060b62a2f23467c69bdef75a1967383858912b213594bdb",
+    "src/Application/Teams/ParticipationStore.php": "24e88dbc140c9d9e75d42328dcf93834fae4f18dea1c29ba69c7f88e82f9bdfb",
+    "src/Application/Teams/TeamManager.php": "9550547ce4618d836e305ed5fce7abfd0c1e3939a7383f10644cf2a416c439da",
     "src/Application/TransportException.php": "cae0577e846a60a3497362143db67f3cf8eb1c6c80b05b8c53564c101d7aa9e3",
-    "src/Domain/AutoResponseDefaults.php": "1de180529b0bab1a2435c986fa9bcdcd7376e038cf8b99e471a4eb086a1ac879",
-    "src/Domain/AutoResponseTemplate.php": "d7ab091fd373be40b37f9d446a2f004f91f918a516bb589ab9021e0baa346b28",
+    "src/Domain/AutoResponseDefaults.php": "f039439bb0ebaa3892c174c71ca6201ddbd743b2378e61dbe092663200f5b528",
+    "src/Domain/AutoResponseTemplate.php": "0ca350c0e004dff0370f5681240a96897ffd57fcdec1ddb622dc2aa692388983",
     "src/Domain/BetterplaceEvent.php": "b61080106a8d7e1ab949b566930d5fa2239bae2cfedc3df3850bb1f9d8353e7f",
     "src/Domain/DonationAmounts.php": "f01c4a812a85b411c4ee9a59af57606f7c5dc4c3d9cc3199f8acd768d1e016ef",
     "src/Domain/EuroAmount.php": "39983aea92c0569352d44e08370804b629a7da7373fb997d337f8f4183b2dda3",
@@ -61,88 +61,102 @@
     "src/Domain/InstallationStatus.php": "2b8e855e840f443e10a09ead7e85c19be32653e9f7e8ce7040a64dc039c80d60",
     "src/Domain/MailRequest.php": "cace1b62c4b58a1bd601f9223cc288ac62966619b3018ede8c8e564dadc6447b",
     "src/Domain/MailSender.php": "f4c155648b657eae01af20f040b2b44cb3c7bcff3bad939cb7f1621dca1ba9fb",
-    "src/Domain/MessageText.php": "b0f8251290b97d713a6f3639ed48bd5cddce324b5f4fbe58fcd4504d0c6b19d4",
+    "src/Domain/MessageText.php": "72d1923ad45fca55598e675101db88600651f39e3d0e1d21c87d4159e75143f2",
     "src/Domain/RacePhase.php": "34f39e0ea16dc989a54dc301d33adab208e3e9185405ac9336ab6130f79a9406",
-    "src/Domain/Scoring.php": "75d0c1ada3301dc151f8cb8217dfa86cdbd82d2497e6998d1751aa6e778391c7",
+    "src/Domain/Scoring.php": "75ec9cfee724cc5da964fd4b8de8c6096e54eb7dfd7022da754ea3e0ea424995",
     "src/Domain/TeamPolicy.php": "30cfcee8a1e68972bf0bc1362caa18053f53f56905665b7728fb28b180996f89",
     "src/Domain/Ticker/Content.php": "0516aaabd34be736fd2c015b00addbb50450fe03712ce2f57c6d457e7c8056f5",
     "src/Infrastructure/Betterplace/PublicOpinions.php": "1d207fa613d3510f62234ace0a2f87e66615e150019f02790a503946c9a4f47c",
     "src/Infrastructure/SecureRandom.php": "e57a39674e2a9e5c1a6fe29997762d87030c020599a840c8d82d5cb9ad94320c",
     "src/Infrastructure/SystemClock.php": "61e7a294c202cc19d541d5af8378ab9d36422927b0ef5860841455e8c391b81a",
-    "src/Infrastructure/WordPress/Archive.php": "30850ac5ecfc4fb7550eb0cf3daabb99f7c28aa58a4c24b39b57bc44d0748425",
-    "src/Infrastructure/WordPress/ArchiveMedia.php": "1e3c6febe2b86fb160cf91b8a1dd753946c92481666ba93e7ddbce1d37d46e80",
+    "src/Infrastructure/WordPress/Archive.php": "efaabe14909b95ea31b16846fad508a35785fef07da267723d24d617a2df92fd",
+    "src/Infrastructure/WordPress/ArchiveMedia.php": "c387402aa3976fe97f8d9f42d816081cc7cb1824b45c89e57484bdb9913ceb2b",
     "src/Infrastructure/WordPress/ArchiveSource.php": "3da4152dc22563e3aa1132a78fa315754676a7407f1c5abef08f3d1a14f5e921",
     "src/Infrastructure/WordPress/Broadcasts.php": "e23661d4426180bc040d8af3b661d57fe6e848da64a0a408e87c4b443d18f615",
-    "src/Infrastructure/WordPress/DonationAdministration.php": "4d0a537bcc4726afd96e46837086938e2a20ca683d421faf83ee644f5e47c89c",
+    "src/Infrastructure/WordPress/DonationAdministration.php": "05bcc72b294836bc4ed4b9358df2b30637e8aa667e3b610ddd17f985caea7bee",
     "src/Infrastructure/WordPress/DonationAudit.php": "54784ff77b7011ac433e34def003a995f2dc6d62f7c83244af7dd6e076808e95",
     "src/Infrastructure/WordPress/DonationLedger.php": "55dcd5b8bde10ca6897ee786de67c03fae25346f6d5ea1371b0353b31ac0cdc3",
     "src/Infrastructure/WordPress/Exchange.php": "17873a3afe0fa08fc6fd7b545aacf76fc9bee596f7dee1c22aa3e041cb6b470c",
-    "src/Infrastructure/WordPress/LegacyEventStore.php": "7da46e68e5ac69bd1d87336d2565f473b09c0a979c7bf15705cbe7122ca218fb",
+    "src/Infrastructure/WordPress/ImageReference.php": "503d44ad4c66f57b628574009615e371b09ed6b7f6b068795534c93f8dfa029f",
+    "src/Infrastructure/WordPress/LegacyEventStore.php": "7c62cac7a7ed201109819520c5c0fca6a488c294169e3b38c4f3abb3dd20f151",
     "src/Infrastructure/WordPress/MailQueue.php": "2b2c8c8ff7b546344713fc6e6d61541ded8bb0f7f7bc54c6901946d814a5af4e",
     "src/Infrastructure/WordPress/MailQueueManagement.php": "36fa0b3ddb20200950dc18e8d621fb11dd403374688d416536075e69684c8c19",
     "src/Infrastructure/WordPress/MailQueueWorker.php": "be110157298d78d90aa51f5440e62a00955857caf6cc29d52e0ab13d195e624d",
-    "src/Infrastructure/WordPress/ParticipationRepository.php": "57089167fdee9e67efc0cf53805cfee9f3409ac08398f5be8c9a4be1c249e477",
+    "src/Infrastructure/WordPress/ParticipationRepository.php": "d81dfb0831a898dc50748891934dde07c55efa3287687905c958340db49021e6",
+    "src/Infrastructure/WordPress/PhaseMessages.php": "d9da83c4f9bb6bd232707ae6f7d9f706607bc72c045950dd270ab17ad2a61039",
     "src/Infrastructure/WordPress/ResponseTemplates.php": "ffdc1990439e8d689c1e265735fe3b9d7e705072f42e1f3eaaeeeba105ad6d9e",
-    "src/Infrastructure/WordPress/ResultRepository.php": "5d17dd054a6b160baa8c5993fee8c6adeb62f62190f68b618c81cb8f5d565127",
+    "src/Infrastructure/WordPress/ResultRepository.php": "eaad853316b3524aa83784eb0c121020c1a2b70c3a1f366afe62df24ec1a79f7",
     "src/Infrastructure/WordPress/Schema/ArchiveSchema.php": "2af5584d9b5644ed7e076cfe954886001c22476c58bb0565f7b7f627e080fde3",
     "src/Infrastructure/WordPress/Schema/BroadcastSchema.php": "5fc08cb32b57d3a4a4d88e1148550057a3230ce4118c262a12d4fd41d922a32c",
     "src/Infrastructure/WordPress/Schema/Catalogue.php": "061201ee1fbbe9b47c98f739c87c968a14cf820a8d3d4a2c93cda11501d1dd33",
     "src/Infrastructure/WordPress/Schema/CommunicationSchema.php": "fc3df2805ae9cb6fb7e5a516fb105b75465e170f3c28fc5f8036309dbf5a23bd",
+    "src/Infrastructure/WordPress/Schema/CoreEngine.php": "a08c64400ac98f143b6d0c86e029ce14099066c23d128c27e2eecd0957910cd5",
     "src/Infrastructure/WordPress/Schema/Cutover.php": "59339960a7fb8f9ca1784859f3900dec5877be42fbce3b8b95b5c5e064543dfc",
-    "src/Infrastructure/WordPress/Schema/Database.php": "303f4e86d500efbdec539dc3121c81c19265cf5e0102fb22638948cd319afe25",
+    "src/Infrastructure/WordPress/Schema/Database.php": "918dbe5260fe186d6312f756755c992792d3242d189f437239db692ff2ef177b",
     "src/Infrastructure/WordPress/Schema/DonationSchema.php": "117afb451b7f32fd008030327008bfada3adabfd9d6e1004864999af82ae66ff",
     "src/Infrastructure/WordPress/Schema/ExchangeSchema.php": "f38847db98fbdfe8dae530c62ce12c1e4b6712b76121018880a8886b04e19dfc",
     "src/Infrastructure/WordPress/Schema/ExchangeStorage.php": "129235dbc81d7993bfd811406783e84aaa7f3634df225c3d722648863f50ca9d",
     "src/Infrastructure/WordPress/Schema/Inspector.php": "358c84f7e5257b409de54329563b303e43984e76ce4e10ceefcafb364c583c36",
     "src/Infrastructure/WordPress/Schema/Installer.php": "d532e55f8c6a29989b6b36dae2fceeb6ffe1bdfd1ae36a9bfe3cba5a7f32aef4",
+    "src/Infrastructure/WordPress/Schema/InternalUpgrade.php": "3f6a74371d91d25122932add3dfc6d4a1ec3394792a3d8ef13536c1a5887b28d",
     "src/Infrastructure/WordPress/Schema/MailQueueSchema.php": "5cafb2a8f43f8945a17e8dd3b38cab067185c5633695e9a6a216964d2dbb19ee",
     "src/Infrastructure/WordPress/Schema/ParticipationSchema.php": "d45391e989f58444ce7fd49fa5bddfa0a13c34900b65c572213bcb448304b77f",
-    "src/Infrastructure/WordPress/Schema/Preflight.php": "6b606789d0a539d587fe839ef190f0a2514771f7c8319fe1a834697d384d703b",
+    "src/Infrastructure/WordPress/Schema/Preflight.php": "c9d8abdbbdd6e01100624171c2e27580c45e91de9a82140deb8876a7d4d33cd2",
     "src/Infrastructure/WordPress/Schema/Projection.php": "9416e218615be027156b590a267c75429e4c421fd01e438b17c890dbd7e21e6f",
     "src/Infrastructure/WordPress/Schema/ResultsSchema.php": "0cdaa2b121730785f9c776231f32dfa91e4993d55062ae1eebb416377b149909",
     "src/Infrastructure/WordPress/Schema/Runner.php": "dfcb37887703fd9aaf80d64ed27715aba7a78d6c20f01ab0f15187f7c5989c56",
     "src/Infrastructure/WordPress/Schema/Source.php": "0a145c7e4de8631b492d5f9d339388f4a9967714804bd73b14f3c3ac4e40b2d8",
     "src/Infrastructure/WordPress/Schema/TickerSchema.php": "8512b81f17d7625b108f49a9cbb37f001383e2a92ce6b5c977697f9d8b623b90",
     "src/Infrastructure/WordPress/SchemaInspector.php": "50097eff43e1aedfd078cdaa27128290a3a348ff80fc1904f345889705acbf22",
-    "src/Infrastructure/WordPress/TeamNotifications.php": "8bf3306315d5ff187e4d34179da54264c96653679f9e7bab68e087332a1cd6a6",
+    "src/Infrastructure/WordPress/TeamNotifications.php": "cb4430858227f9416b30f0849d104216e0d5a1b8ff9fe595f7bf39d409232c69",
     "src/Infrastructure/WordPress/Ticker.php": "181ffb8b53b0d984a585698dbae0a8015cbdc2c11877c24a5911755244345e55",
     "src/Infrastructure/WordPress/TickerImport.php": "607ae0c4c4c8b361822ac6dfc36111b3d5c91c7514b8e6365fd1f78cb0565629",
     "src/Infrastructure/WordPress/WordPressHttpClient.php": "8340e4a28598e083a26aec0ad500eb08e110b362f122008030f7911db06989c0",
     "src/Infrastructure/WordPress/WordPressLogger.php": "812910c3a7c305d041c90e694f4707922b00c4789a93a6a2f92041731e03378f",
     "src/Infrastructure/WordPress/WordPressMailTransport.php": "70d29f5071bc9a498540111399bc53f426b400c219e0695da5dd08765c608377",
-    "src/WordPress/ArchiveBoundary.php": "9fff8ba282e799251650c222d28ddb9d832402549b9d5c8dc6c70505694de83b",
-    "src/WordPress/ArchiveFrontend.php": "94070496d757409189a14147fe8057cee944d083bb8a090a2d1189f4fde44521",
-    "src/WordPress/BroadcastAdmin.php": "0699712eebf51931bded25808580a5cd2ee42186c4ce3c656377e544404e612a",
+    "src/WordPress/AdminAssets.php": "4b097b7047bab90eaa0982277c4855039961993d47b253df4a6bbc90bb7f95d7",
+    "src/WordPress/AdminHelp.php": "86d355662509644664ed4e0c8ddc415a7c68a718ec57647bac9c9557ff4a8751",
+    "src/WordPress/AdminNavigation.php": "24c4461c9207cb83d4f700343f8931c0925202a186882b283ad30f3d0408e28b",
+    "src/WordPress/ArchiveBoundary.php": "f37e095884b214f8ed30570f1399b9aab0236bdbc925913b0eb06ac6533b71b6",
+    "src/WordPress/ArchiveFrontend.php": "2c29a24b720658d07095d1486366b69479644332dd10672b42724511f7adc43b",
+    "src/WordPress/BroadcastAdmin.php": "becc8c5d4b9d218907070fe12cfd819b718cc9c8fb1a6dbe5e0de085bcf3319e",
     "src/WordPress/Capabilities.php": "10cc96a8dd72f6fa6a4dcd46013023b6c0a5ac71157c8e96db936269b9663658",
-    "src/WordPress/CommunicationAdmin.php": "1b2a4040049e7b5f8ce3c5fb310392b563534cfa1fdd5ca4c3e5617686a32deb",
+    "src/WordPress/CommunicationAdmin.php": "1753e77bc33b227af7b2e71abd1b8e6159e8926831065292bb89fb8616c7a66f",
     "src/WordPress/CommunicationReport.php": "42a2b7f14a83b06d053b86077aa2dbe512f4e068a780af4c33596355c95f001b",
-    "src/WordPress/DonationAdmin.php": "97ff1a11433e76d86e7d2ce5eb2ee66ae3023f3ca6576b9854a3589dec1896d6",
-    "src/WordPress/DonationFrontend.php": "50fac23bcf03d899526f66240d899b0251b2f55ada5429116a8e38094b0bc2b8",
-    "src/WordPress/EventAdmin.php": "e493a870956e8eed68fd762e29706054ac2b4209326260446aa8889b6646f859",
-    "src/WordPress/EventForm.php": "9b404672537fa5e5c4f9efaea7ca1b8549a31654fd7bcfaa86e5bd261904b3df",
-    "src/WordPress/EventList.php": "ebb5ca3c433661bcb495cb2b369b2c391f3b19067626fb43e6a25200ee6f9c6b",
-    "src/WordPress/EventPageView.php": "1856c90ca72a972bd7cbdda2158496ab7ec9843f9a246e119328b698b913ba94",
-    "src/WordPress/ExchangeBoundary.php": "d378f8956b4aa8c5c63b1cc54f68b6dd9b8d60632c3077150180bff3437730b2",
-    "src/WordPress/Lifecycle.php": "d96faa6463991d97a5c46342f53d30e9109650e8be71d3aaf1200f012888b19d",
-    "src/WordPress/MailQueueAdmin.php": "e5937c9dfd14adfb7e7eb4ae47d63cc2b6feef22c3c2b23dac65e94a4d6a6e06",
+    "src/WordPress/DonationAdmin.php": "9aa671b162e226988df15cf3c44c39bb321e012960c7fa70f446477fc32eeed8",
+    "src/WordPress/DonationFrontend.php": "0f27897fa24cca753a993bab5bc5b4814b9e47605e0bb64f692a968d98c3670d",
+    "src/WordPress/DonationSetup.php": "30a426612c0dec0f1b7941e7100219e27b50e91a4e2f6f4e905fd2d278ff35e0",
+    "src/WordPress/EventAdmin.php": "b6ef50c057888be6cfc311cdda04f9989d9660fc8d6f0797f477e8217f342110",
+    "src/WordPress/EventArchive.php": "0c379d73a7481fa2887e05a852bb6e5dcbafe570ae9608d5ce5be47fe41938b7",
+    "src/WordPress/EventForm.php": "515520c06782b875db67a9fd1a8a8a4a90b30a35f56ab52dac68909757105334",
+    "src/WordPress/EventList.php": "e73414fab2770d4521df98a637363d86410e6c13962e1af9b4cc7848430ba9b1",
+    "src/WordPress/EventPageView.php": "9058c35088157eabbbb9524b29cd2724acb1211589e92d861244cb5fd3eb171a",
+    "src/WordPress/ExchangeBoundary.php": "99d268519fb1bfbc5c2b9407fa4a6c25d1dca34f38f7c9940856ea0285c1d332",
+    "src/WordPress/Lifecycle.php": "15ce689792bf403220e596479610437640bdb5791ef910346886f965d8244df6",
+    "src/WordPress/MailQueueAdmin.php": "5288d0b4517f3ae705f5f2085a4780c0c96e85617a1427e2f12ca21cd7443665",
+    "src/WordPress/MediaPicker.php": "e268232f1e8d0117c9a5545b3f1fe281466746dcd9db9acc608312444ff03c72",
+    "src/WordPress/PhaseMessageAdmin.php": "01d4f2085aa11db8b7ddb425e5854538dc3e0a28af0bd11267e83237e8142e08",
     "src/WordPress/ProfileAvatar.php": "38a400102fd08abcd41e541b04de4310f4353c209bcae403187879ce90e01e3d",
-    "src/WordPress/ResultBoundary.php": "432f6ed86f44420c118a4db0de1ba1ba21aaccc614c9edd268b05e8e69a32ecd",
-    "src/WordPress/ResultFrontend.php": "ab06203cbc3ffc9a2d50785039113b9ef6db9526d2d34d702356ff2378ab32b3",
-    "src/WordPress/SchemaTools.php": "d3cd20bc54e83b8367cffeb4e8a7ded219784bf5444f7058c85bcf2120883c78",
+    "src/WordPress/PublicRanking.php": "6844dab19e98e04fa1e9fd3b36bffaaab0186d9bf83b4f7a44706d4092692788",
+    "src/WordPress/PublicTeams.php": "dca8dac94c4f6f4230a4007ba85dd0fd240e94082409c585e5796261dc04a417",
+    "src/WordPress/ResultBoundary.php": "6d65e99eb9fc2612387ed586f836b219696e7abc708a95a37f8d2f4bd8b672bb",
+    "src/WordPress/ResultFrontend.php": "b95223e89a111a93b421867c3bbf62cbebd5729732ab2d4d3839cb926b18c1d2",
+    "src/WordPress/SchemaTools.php": "63f6edff260bb7d55e790d47facaf48fb6bead75a9388a07bff5a18433621774",
     "src/WordPress/Services.php": "8e37ba4167038976f4b9cc62150f193dde32a03f3f11505da2d663be9ed2b9ea",
-    "src/WordPress/SitePages.php": "a7322f70e4d6d07ac4f93e9497fa01f227f7d6939fd13e2f13da296e2e6f4a15",
-    "src/WordPress/TeamAdmin.php": "23873f233536e60b166c8152c440cf7ee516ff520b461400ecbe88c987dabac0",
+    "src/WordPress/SitePages.php": "dd9416d5651a14315e4383f3ea6517e1f0fe629c32527515b7aff5e98c44657d",
+    "src/WordPress/TeamAdmin.php": "a0d1cb84ffad9febef09003a01f837552360f1c26f82d30793a42fb1012d9ae2",
     "src/WordPress/TeamBoundary.php": "7ce4e63b797b5056dd5ffc6795b78d0a36e5b7a2d00efd8b48bee0aef947d3d8",
-    "src/WordPress/TeamFrontend.php": "dcb42a7d16c14a5690008b0514d94d11bac39055c48d662b80fb2b5c7f0823f2",
-    "src/WordPress/TeamPortal.php": "cf9bdaeb89eba9b05e4690b84561591c153891e6b3b68bcfaf5ca71ab86b6de8",
-    "src/WordPress/TeamRequirementsView.php": "34d4093b3e0f42d008a124de22de1dc6569c0a17e0bf4ba6402db0ae17cb79eb",
-    "src/WordPress/TickerBoundary.php": "2df94a46ceffe4d005ce8c20321aa50319055569e6e76a1df17bda661496e9c5",
+    "src/WordPress/TeamFrontend.php": "84da2686ee30e314c64ff491185ef537944513e8341740848456861adc8d7027",
+    "src/WordPress/TeamPortal.php": "5a26e0b6667f3c935235f307a7a9d228aaa21daccc995f95c4915ad54b964f29",
+    "src/WordPress/TeamRequirementsView.php": "c64813c1222e08077b369b6165568f4a297e0b21d6e694bce2498d0a79c1dd1f",
+    "src/WordPress/TickerBoundary.php": "346dea870068b7ca29307a45f923ca52133bb6c61ceff7400616de6095050121",
+    "src/WordPress/UpgradeAssistant.php": "e9d8ac0c2db855ebe3609a41f499d6ce6e0b3d9b4e562cbc44a449abcf414566",
     "templates/admin-custom-fields.php": "274ffcc1413d2d14bb40baa52cb1211008d2022993cfdc344b4c8b70c143d4d5",
     "templates/admin-profile.php": "46c14eafd1b131259b8ad1847522394053e48240275a8e5af81645d5cda19659",
-    "templates/class-h3-mgmt-admin-form.php": "1518a77d556894ffcbd80e3c8ed505c3160cf62b0253b50df43f83dc92d15bf0",
+    "templates/class-h3-mgmt-admin-form.php": "4888a919ff67470bffdbe911b85c239a612f1a75b51862e0bbf88bef1d1be170",
     "templates/class-h3-mgmt-admin-metaboxes.php": "2d7bf636614e04eeea02e1c836f8dfb395a347fb550c0a1598eae4eac575da2e",
     "templates/class-h3-mgmt-admin-page.php": "a8d0419f07a908d98278c198a9e038b972a6122b3049151664a6726c44e48d1e",
-    "templates/class-h3-mgmt-admin-table.php": "4e68f2e235d73bc055198c69e90ab384782b504e6223a5374649116c87b9e037",
+    "templates/class-h3-mgmt-admin-table.php": "7357cb267282b72673b6e46ffd1d19a8ed7144f04cd6b721b8b495e1cd8df7c4",
     "templates/frontend-form.php": "d1d439e76a18fe326c11015387599edb9df49e6581a511ed20a7ce171fc4bf8b",
     "templates/frontend-profile.php": "be5c4013ca3d7880c59c812e7f093d5a6674ee2ea3c741ad0ce4b9b179804af5",
     "templates/frontend-profile_int.php": "be5c4013ca3d7880c59c812e7f093d5a6674ee2ea3c741ad0ce4b9b179804af5",
@@ -490,7 +504,7 @@
     {
       "file": "includes/class-h3-mgmt-security.php",
       "method": "donation_nonce",
-      "line": 44,
+      "line": 45,
       "fields": [
         "COOKIE:client_token"
       ],
@@ -499,7 +513,7 @@
     {
       "file": "includes/class-h3-mgmt-security.php",
       "method": "donation_request",
-      "line": 49,
+      "line": 50,
       "fields": [
         "COOKIE:client_token",
         "GET:donation_client_reference"
@@ -509,12 +523,15 @@
     {
       "file": "includes/class-h3-mgmt-security.php",
       "method": "admin_request",
-      "line": 120,
+      "line": 121,
       "fields": [
         "GET:bulk",
         "GET:id",
         "GET:todo",
         "POST:bulk",
+        "POST:bulk_position",
+        "POST:bulk_todo",
+        "POST:cor_bulk_bottom",
         "POST:id",
         "POST:race_id",
         "POST:route_id",
@@ -527,7 +544,7 @@
     {
       "file": "includes/class-h3-mgmt-security.php",
       "method": "ranking_request",
-      "line": 240,
+      "line": 258,
       "fields": [
         "POST:route",
         "POST:stage"
@@ -724,6 +741,33 @@
       "case_labels": []
     },
     {
+      "file": "src/WordPress/AdminAssets.php",
+      "method": "register",
+      "line": 9,
+      "fields": [
+        "GET:page"
+      ],
+      "case_labels": []
+    },
+    {
+      "file": "src/WordPress/AdminHelp.php",
+      "method": "register",
+      "line": 33,
+      "fields": [
+        "GET:page"
+      ],
+      "case_labels": []
+    },
+    {
+      "file": "src/WordPress/AdminNavigation.php",
+      "method": "register",
+      "line": 12,
+      "fields": [
+        "GET:page"
+      ],
+      "case_labels": []
+    },
+    {
       "file": "src/WordPress/ArchiveBoundary.php",
       "method": "register",
       "line": 28,
@@ -744,7 +788,7 @@
     {
       "file": "src/WordPress/ArchiveFrontend.php",
       "method": "render",
-      "line": 89,
+      "line": 103,
       "fields": [
         "GET:id",
         "GET:ranking_route"
@@ -763,9 +807,11 @@
     {
       "file": "src/WordPress/BroadcastAdmin.php",
       "method": "compose",
-      "line": 144,
+      "line": 159,
       "fields": [
         "GET:email",
+        "POST:audience",
+        "POST:event_id",
         "POST:mode"
       ],
       "case_labels": []
@@ -773,7 +819,7 @@
     {
       "file": "src/WordPress/BroadcastAdmin.php",
       "method": "page",
-      "line": 201,
+      "line": 223,
       "fields": [
         "GET:campaign_id",
         "GET:campaign_page",
@@ -793,7 +839,7 @@
     {
       "file": "src/WordPress/CommunicationAdmin.php",
       "method": "submit",
-      "line": 54,
+      "line": 61,
       "fields": [
         "POST:enabled"
       ],
@@ -802,7 +848,7 @@
     {
       "file": "src/WordPress/CommunicationAdmin.php",
       "method": "page",
-      "line": 78,
+      "line": 85,
       "fields": [
         "GET:race_id"
       ],
@@ -811,7 +857,7 @@
     {
       "file": "src/WordPress/CommunicationAdmin.php",
       "method": "event",
-      "line": 122,
+      "line": 129,
       "fields": [
         "GET:language",
         "GET:template_action"
@@ -821,7 +867,7 @@
     {
       "file": "src/WordPress/CommunicationAdmin.php",
       "method": "copyPreview",
-      "line": 179,
+      "line": 186,
       "fields": [
         "GET:replace_existing",
         "GET:source_id"
@@ -834,6 +880,7 @@
       "line": 29,
       "fields": [
         "POST:donation_ids",
+        "POST:owner_pic",
         "POST:remove_image",
         "POST:revisions",
         "POST:visible"
@@ -843,7 +890,7 @@
     {
       "file": "src/WordPress/DonationAdmin.php",
       "method": "page",
-      "line": 68,
+      "line": 71,
       "fields": [
         "GET:donation_id"
       ],
@@ -852,7 +899,7 @@
     {
       "file": "src/WordPress/DonationAdmin.php",
       "method": "listing",
-      "line": 131,
+      "line": 136,
       "fields": [
         "GET:after"
       ],
@@ -875,9 +922,27 @@
     {
       "file": "src/WordPress/EventAdmin.php",
       "method": "mutate",
-      "line": 34,
+      "line": 36,
       "fields": [
         "GET:bulk"
+      ],
+      "case_labels": []
+    },
+    {
+      "file": "src/WordPress/EventArchive.php",
+      "method": "register",
+      "line": 13,
+      "fields": [
+        "GET:page"
+      ],
+      "case_labels": []
+    },
+    {
+      "file": "src/WordPress/EventArchive.php",
+      "method": "render",
+      "line": 108,
+      "fields": [
+        "POST:cor_archive_operation"
       ],
       "case_labels": []
     },
@@ -899,7 +964,7 @@
     {
       "file": "src/WordPress/ExchangeBoundary.php",
       "method": "result",
-      "line": 40,
+      "line": 63,
       "fields": [
         "POST:submitted"
       ],
@@ -908,7 +973,7 @@
     {
       "file": "src/WordPress/ExchangeBoundary.php",
       "method": "shortcode",
-      "line": 59,
+      "line": 82,
       "fields": [
         "GET:exchange_page"
       ],
@@ -917,7 +982,7 @@
     {
       "file": "src/WordPress/ExchangeBoundary.php",
       "method": "page",
-      "line": 99,
+      "line": 121,
       "fields": [
         "GET:exchange_page"
       ],
@@ -932,7 +997,17 @@
         "GET:queue_page",
         "GET:race_id",
         "POST:message_id",
+        "POST:phase_prepare",
         "POST:race_id"
+      ],
+      "case_labels": []
+    },
+    {
+      "file": "src/WordPress/PhaseMessageAdmin.php",
+      "method": "render",
+      "line": 12,
+      "fields": [
+        "POST:phase_prepare"
       ],
       "case_labels": []
     },
@@ -946,9 +1021,39 @@
       "case_labels": []
     },
     {
+      "file": "src/WordPress/PublicRanking.php",
+      "method": "render",
+      "line": 57,
+      "fields": [
+        "GET:ranking_route"
+      ],
+      "case_labels": []
+    },
+    {
+      "file": "src/WordPress/PublicTeams.php",
+      "method": "render",
+      "line": 76,
+      "fields": [
+        "GET:id",
+        "GET:team_route",
+        "GET:team_search",
+        "GET:team_sort"
+      ],
+      "case_labels": []
+    },
+    {
+      "file": "src/WordPress/ResultBoundary.php",
+      "method": "enableForm",
+      "line": 64,
+      "fields": [
+        "GET:cor_scoring_enabled"
+      ],
+      "case_labels": []
+    },
+    {
       "file": "src/WordPress/ResultFrontend.php",
       "method": "control",
-      "line": 13,
+      "line": 23,
       "fields": [
         "GET:cor_result_route",
         "GET:stage",
@@ -959,7 +1064,7 @@
     {
       "file": "src/WordPress/ResultFrontend.php",
       "method": "table",
-      "line": 112,
+      "line": 134,
       "fields": [
         "GET:ranking_route"
       ],
@@ -983,7 +1088,7 @@
     {
       "file": "src/WordPress/SitePages.php",
       "method": "register",
-      "line": 22,
+      "line": 24,
       "fields": [
         "GET:page",
         "GET:race_id",
@@ -994,7 +1099,7 @@
     {
       "file": "src/WordPress/SitePages.php",
       "method": "submit",
-      "line": 145,
+      "line": 147,
       "fields": [
         "POST:cor_mgmt_nonce",
         "POST:kind",
@@ -1007,7 +1112,7 @@
     {
       "file": "src/WordPress/SitePages.php",
       "method": "render",
-      "line": 236,
+      "line": 240,
       "fields": [
         "GET:cor_pages_saved"
       ],
@@ -1030,14 +1135,15 @@
       "line": 51,
       "fields": [
         "FILES:team_pic",
-        "POST:route_id"
+        "POST:route_id",
+        "POST:team_picture_url"
       ],
       "case_labels": []
     },
     {
       "file": "src/WordPress/TeamAdmin.php",
       "method": "form",
-      "line": 97,
+      "line": 104,
       "fields": [
         "GET:race_id",
         "POST:race_id"
@@ -1047,7 +1153,7 @@
     {
       "file": "src/WordPress/TeamAdmin.php",
       "method": "listing",
-      "line": 147,
+      "line": 158,
       "fields": [
         "GET:complete_filter",
         "GET:direction",
@@ -1118,14 +1224,15 @@
       "method": "serve",
       "line": 25,
       "fields": [
-        "GET:race_id"
+        "GET:race_id",
+        "GET:view"
       ],
       "case_labels": []
     },
     {
       "file": "src/WordPress/TickerBoundary.php",
       "method": "race",
-      "line": 86,
+      "line": 97,
       "fields": [
         "GET:ticker_race"
       ],
@@ -1133,9 +1240,19 @@
     },
     {
       "file": "src/WordPress/TickerBoundary.php",
-      "method": "form",
-      "line": 190,
+      "method": "saved",
+      "line": 143,
       "fields": [
+        "GET:ticker_success"
+      ],
+      "case_labels": []
+    },
+    {
+      "file": "src/WordPress/TickerBoundary.php",
+      "method": "form",
+      "line": 223,
+      "fields": [
+        "GET:ticker_type",
         "POST:message"
       ],
       "case_labels": []
@@ -1143,7 +1260,7 @@
     {
       "file": "src/WordPress/TickerBoundary.php",
       "method": "feed",
-      "line": 356,
+      "line": 425,
       "fields": [
         "GET:min",
         "GET:page_id",
@@ -1155,7 +1272,7 @@
     {
       "file": "src/WordPress/TickerBoundary.php",
       "method": "queryRace",
-      "line": 478,
+      "line": 563,
       "fields": [
         "GET:race",
         "POST:race"
@@ -1165,9 +1282,27 @@
     {
       "file": "src/WordPress/TickerBoundary.php",
       "method": "page",
-      "line": 495,
+      "line": 580,
       "fields": [
         "GET:ticker_page"
+      ],
+      "case_labels": []
+    },
+    {
+      "file": "src/WordPress/UpgradeAssistant.php",
+      "method": "register",
+      "line": 18,
+      "fields": [
+        "GET:page"
+      ],
+      "case_labels": []
+    },
+    {
+      "file": "src/WordPress/UpgradeAssistant.php",
+      "method": "render",
+      "line": 113,
+      "fields": [
+        "POST:upgrade_operation"
       ],
       "case_labels": []
     },

@@ -40,7 +40,7 @@ final class TeamPortal
         wp_head();
         echo '</head><body><main>';
         // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Native renderer escapes its individual values and form attributes.
-        echo TeamFrontend::dashboard($race);
+        echo ($_GET['view'] ?? '') === 'ticker' ? TickerBoundary::form(['race' => $race]) : TeamFrontend::dashboard($race);
         echo '</main>';
         wp_footer();
         echo '</body></html>';

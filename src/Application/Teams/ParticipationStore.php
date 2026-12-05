@@ -8,6 +8,8 @@ interface ParticipationStore
 {
     /** @return array<string,string|null> */
     public function find(string $type, int $id): array;
+    /** A finished event's membership must not be recalculated after a global profile edit. */
+    public function archived(int $race): bool;
     /** @return list<array<string,string|null>> */
     public function related(string $type, string $field, string $value): array;
     /** @param array<string,string|null> $values */

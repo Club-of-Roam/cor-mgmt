@@ -88,6 +88,10 @@ final class ResultRepository implements ResultStore
         $this->db->assertLock();
         $ruleValues = array_intersect_key($context->rules(), array_flip(['one_extra_point', 'amount_extra_point', 'extra_point_amount', 'vary_extra_point_field']));
         $rules = json_encode($ruleValues, JSON_THROW_ON_ERROR);
+        $entryRules = [];
+        foreach ($entries as $team => $entry) {
+            $entryRules[$team] = !empty($entry['placement']) ? json_encode($ruleValues + ['placement_kind' => 'regular'], JSON_THROW_ON_ERROR) : $rules;
+        }
         $race = (int) $context->race['id'];
         $route = (int) $context->route['id'];
         $number = 0;
@@ -108,7 +112,7 @@ final class ResultRepository implements ResultStore
             foreach (['rank' => 'rank_value', 'one' => 'extra_one', 'fixed' => 'extra_fixed', 'variable' => 'extra_variable', 'points' => 'points'] as $field => $column) {
                 $same = $same && isset($old[$column]) && $old[$column] === (string) $entry[$field];
             }
-            $same = $same && ($old['rules'] ?? '') === $rules && ($old['version'] ?? '') === Scoring::VERSION;
+            $same = $same && ($old['rules'] ?? '') === $entryRules[$team] && ($old['version'] ?? '') === Scoring::VERSION;
             foreach ($context->teams as $row) {
                 if ((int) $row['id'] === $team) {
                     $same = $same && $row['total_points'] === (string) $totals[$team];
@@ -119,11 +123,12 @@ final class ResultRepository implements ResultStore
             return;
         }
         foreach ($entries as $team => $entry) {
+            $rules = $entryRules[$team];
             $this->db->execute($this->db->prepare('INSERT INTO %i (team_id,stage_id,race_id,route_id,rank_value,extra_one,extra_fixed,extra_variable,points,rules,version) VALUES (%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%s) ON DUPLICATE KEY UPDATE rank_value=VALUES(rank_value),extra_one=VALUES(extra_one),extra_fixed=VALUES(extra_fixed),extra_variable=VALUES(extra_variable),points=VALUES(points),rules=VALUES(rules),version=VALUES(version)', $this->db->table('cor_mgmt_results'), $team, $stage, $race, $route, $entry['rank'], $entry['one'], $entry['fixed'], $entry['variable'], $entry['points'], $rules, Scoring::VERSION));
             // Compatibility projection for team cards/statistics. Normalized rows are authoritative.
             $values = ['total_points' => $totals[$team]];
             if ($number >= 1 && $number <= 6) {
-                $values += ['rank_stage_' . $number => $entry['rank'], 'extra_stage_' . $number => $entry['one'], 'amount_extra_stage_' . $number => $entry['fixed'], 'vary_extra_stage_' . $number => $entry['variable']];
+                $values += ['rank_stage_' . $number => !empty($entry['placement']) ? 0 : $entry['rank'], 'extra_stage_' . $number => $entry['one'], 'amount_extra_stage_' . $number => $entry['fixed'], 'vary_extra_stage_' . $number => $entry['variable']];
             }
             $set = [];
             foreach ($values as $field => $value) {

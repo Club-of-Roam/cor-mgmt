@@ -16,8 +16,10 @@ final class EventEditor
      * @param null|Closure():int $provisionAccount
      * @param null|Closure(int):array<string,mixed> $reconcileParticipation
      * @param null|Closure(int):void $initializeTemplates
+     * @param null|Closure(int,array<string,string|null>):void $validateDonations
+     * @param null|Closure(int,int):void $capturePhaseAudience
      */
-    public function __construct(private readonly EventStore $store, private readonly Closure $authorize, private readonly ?Closure $provisionAccount = null, private readonly ?Closure $reconcileParticipation = null, private readonly ?Closure $initializeTemplates = null)
+    public function __construct(private readonly EventStore $store, private readonly Closure $authorize, private readonly ?Closure $provisionAccount = null, private readonly ?Closure $reconcileParticipation = null, private readonly ?Closure $initializeTemplates = null, private readonly ?Closure $validateDonations = null, private readonly ?Closure $capturePhaseAudience = null)
     {
     }
     /**
@@ -158,6 +160,12 @@ final class EventEditor
                 }
             }
             $this->validate($type, $next, $changed);
+            if ($type === 'race' && ($next['donation'] ?? '0') === '1' && (isset($changed['donation']) || isset($changed['betterplace_redirect_link']))) {
+                if ($this->validateDonations === null) {
+                    throw new EventException('donation_setup_required');
+                }
+                ($this->validateDonations)($id, $next);
+            }
             $warnings = [];
             if ($type === 'route' && $id > 0 && isset($changed['max_teams'])) {
                 $occupied = count(array_filter($this->store->matching('team', 'route_id', $id), static fn (array $row): bool => $row['complete'] === '1'));
@@ -213,6 +221,9 @@ final class EventEditor
                 && array_intersect_key($changed, array_flip(['status','num_teammember','num_teammember_min','dis_fee','dis_waiver','dis_shirt_size','dis_mobile_inf'])) !== []
             ) {
                 $participation = ($this->reconcileParticipation)($saved);
+            }
+            if ($type === 'race' && $id && isset($changed['status']) && $this->capturePhaseAudience !== null) {
+                ($this->capturePhaseAudience)($saved, (int) $changed['status']);
             }
             return ['id' => $saved, 'warnings' => $warnings, 'confirmation_required' => false] + $participation;
         }, ($type === 'race' && !$id && $this->initializeTemplates !== null) || ($type === 'race' && (($input['active'] ?? '') === '1' || isset($input['startingpoint']) || isset($input['start_route_id']) || ($this->reconcileParticipation !== null && array_intersect_key($input, array_flip(['status','num_teammember','num_teammember_min','dis_fee','dis_waiver','dis_shirt_size','dis_mobile_inf'])) !== [])))

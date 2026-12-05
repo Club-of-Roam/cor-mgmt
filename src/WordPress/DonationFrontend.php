@@ -37,6 +37,15 @@ final class DonationFrontend
             if (!is_array($rules) || !in_array($rules['status'] ?? null, [0,1,2,3,'0','1','2','3'], true) || !DonationSchema::ready($db)) {
                 throw new DonationException('donations_closed');
             }
+            try {
+                DonationSetup::validate($race, array_map(static fn (mixed $value): ?string => is_scalar($value) ? (string) $value : null, $rules));
+            } catch (\Cor\Mgmt\Application\Events\EventException) {
+                $hint = '<p>' . esc_html__('Donations are not available for this event yet.', 'h3-mgmt') . '</p>';
+                if (\H3_MGMT_Security::can_object('races', 'edit', $race)) {
+                    $hint .= '<p><a href="' . esc_url(SitePages::settingsUrl($race)) . '">' . esc_html__('Review the published Donations page and Betterplace fundraising-event URL in the event settings.', 'h3-mgmt') . '</a></p>';
+                }
+                return $hint;
+            }
             $event = new BetterplaceEvent(is_string($rules['betterplace_redirect_link'] ?? null) ? $rules['betterplace_redirect_link'] : '');
             $session = is_string($_COOKIE['client_token'] ?? null) ? $_COOKIE['client_token'] : '';
             $row = null;

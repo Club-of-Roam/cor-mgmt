@@ -36,6 +36,9 @@ if (!$server) {
         $wpdb->insert($db->table('h3_mgmt_teammates'), ['team_id'=>880043,'user_id'=>$ids['other'],'paid'=>1,'waiver'=>1]);
         if ($db->scalar($db->prepare('SELECT id FROM %i WHERE id=880091', $db->table('h3_mgmt_races'))) !== null) { throw new RuntimeException('Response browser source is already in use.'); }
         $wpdb->insert($db->table('h3_mgmt_races'), ['id'=>880091,'name'=>'Synthetic template source','setting'=>'{"status":1}']);
+        $wpdb->insert($db->table('h3_mgmt_races'), ['id'=>880092,'name'=>'Synthetic ranking event','setting'=>'{"status":3}']);
+        $wpdb->insert($db->table('h3_mgmt_routes'), ['id'=>880009,'race_id'=>880092,'name'=>'Synthetic ranking route']);
+        $wpdb->insert($db->table('h3_mgmt_teams'), ['id'=>880044,'race_id'=>880092,'route_id'=>880009,'complete'=>1,'total_points'=>20,'team_name'=>'Synthetic ranking team with a deliberately long name']);
         $wpdb->insert($db->table('cor_mgmt_response_templates'), ['race_id'=>880091,'action'=>'invitation','language'=>'en','enabled'=>1,'subject'=>'Copied invitation for %event_name%','message'=>"Join %team_name%:\n%link%",'revision'=>1,'updated_at'=>1]);
         echo json_encode($ids, JSON_THROW_ON_ERROR);
         exit;
@@ -55,6 +58,9 @@ if (!$server) {
         $db->execute($db->prepare('DELETE FROM %i WHERE race_id IN (880090,880091)', $db->table($suffix)));
     }
     $db->execute($db->prepare('DELETE FROM %i WHERE id=880091', $db->table('h3_mgmt_races')));
+    $db->execute($db->prepare('DELETE FROM %i WHERE id=880044 AND race_id=880092', $db->table('h3_mgmt_teams')));
+    $db->execute($db->prepare('DELETE FROM %i WHERE id=880009 AND race_id=880092', $db->table('h3_mgmt_routes')));
+    $db->execute($db->prepare('DELETE FROM %i WHERE id=880092', $db->table('h3_mgmt_races')));
     foreach ([880042,880043] as $teamId) { $db->execute($db->prepare('DELETE FROM %i WHERE team_id=%d', $db->table('cor_mgmt_invitation_tokens'), $teamId)); }
     $db->execute($db->prepare('DELETE FROM %i WHERE team_id=880042', $db->table('h3_mgmt_teammates')));
     $db->execute($db->prepare('DELETE FROM %i WHERE team_id=880043', $db->table('h3_mgmt_teammates')));
@@ -110,6 +116,11 @@ if (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) === '/assets/ticker.
 if (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) === '/assets/teams.css') {
     header('Content-Type: text/css; charset=UTF-8'); readfile(dirname(__DIR__) . '/css/h3-mgmt-teams.css'); exit;
 }
+$uiAssets = ['/assets/ui.css' => 'cor-mgmt-ui.css', '/assets/ticker-reference.css' => 'h3-mgmt-ticker.css'];
+$uiPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+if (is_string($uiPath) && isset($uiAssets[$uiPath])) {
+    header('Content-Type: text/css; charset=UTF-8'); readfile(dirname(__DIR__) . '/css/' . $uiAssets[$uiPath]); exit;
+}
 $assetPath=parse_url($_SERVER['REQUEST_URI'] ?? '/',PHP_URL_PATH);
 $leafletAssets=['/assets/leaflet.js'=>'leaflet.js','/assets/leaflet.css'=>'leaflet.css','/assets/images/marker-icon.png'=>'images/marker-icon.png','/assets/images/marker-icon-2x.png'=>'images/marker-icon-2x.png','/assets/images/marker-shadow.png'=>'images/marker-shadow.png','/assets/images/layers.png'=>'images/layers.png','/assets/images/layers-2x.png'=>'images/layers-2x.png'];
 if (is_string($assetPath) && isset($leafletAssets[$assetPath])) {
@@ -128,6 +139,7 @@ $role = is_string($_COOKIE['cor_test_actor'] ?? null) ? $_COOKIE['cor_test_actor
 $user = in_array($role, ['admin','member','other'], true) ? get_user_by('login', $prefix . $role) : false;
 wp_set_current_user($user ? $user->ID : 0);
 register_shutdown_function(static function (): void { if ($GLOBALS['cor_test_mail'] !== []) { throw new RuntimeException('Unexpected WordPress mail call.'); } });
+if (($_POST['action'] ?? '') === 'cor_mgmt_upload_image') { \H3_MGMT_Media::ajax_upload(); exit; }
 if (($_POST['action'] ?? '') === 'cor_mgmt_ticker') {
     \Cor\Mgmt\WordPress\TickerBoundary::post();
     exit;
@@ -138,20 +150,22 @@ if (($_POST['action'] ?? '') === 'cor_mgmt_broadcast_step') {
 }
 nocache_headers();
 header('Content-Type: text/html; charset=UTF-8');
-header("Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'; img-src 'self' https://tile.openstreetmap.org data:; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org");
-echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Synthetic communication acceptance</title><link rel="stylesheet" href="/assets/ticker.css"><link rel="stylesheet" href="/assets/responses.css"><style>body{font:18px Arial;line-height:1.5;color:#111;background:#fff;max-width:1000px;margin:2em auto}a{color:#004f91}input,textarea,select,button{font:inherit;max-width:95%}details{padding:1em;border:1px solid #777}summary{cursor:pointer}:focus{outline:3px solid #005a9c;outline-offset:3px}</style></head><body><main>';
+header("Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'; img-src 'self' https://tile.openstreetmap.org data: blob:; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org");
+echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Synthetic communication acceptance</title><link rel="stylesheet" href="/assets/ticker-reference.css"><link rel="stylesheet" href="/assets/ticker.css"><link rel="stylesheet" href="/assets/ui.css"><link rel="stylesheet" href="/assets/responses.css"><style>body{font:18px Arial;line-height:1.5;color:#111;background:#fff;max-width:1000px;margin:2em auto}a{color:#004f91}input,textarea,select,button{font:inherit;max-width:95%}details{padding:1em;border:1px solid #777}summary{cursor:pointer}:focus{outline:3px solid #005a9c;outline-offset:3px}</style></head><body><main>';
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 $page = $_GET['page'] ?? '';
 if ($path === '/board') { echo \Cor\Mgmt\WordPress\ExchangeBoundary::shortcode(); }
-elseif ($path === '/ticker') { echo '<h1>Web ticker</h1>' . \Cor\Mgmt\WordPress\TickerBoundary::form(['race'=>880090]) . \Cor\Mgmt\WordPress\TickerBoundary::feed(['race'=>880090]); }
+elseif ($path === '/ticker') { echo '<h1>Web ticker</h1>' . do_shortcode(\Cor\Mgmt\WordPress\SitePages::content(880090, 'send')) . (empty($_GET['ticker_success']) ? \Cor\Mgmt\WordPress\TickerBoundary::feed(['race'=>880090]) : ''); }
 elseif ($path === '/ticker-map') { echo '<h1>Event positions</h1><link rel="stylesheet" href="/assets/leaflet.css"><style>.cor-ticker-map{height:500px}</style>' . \Cor\Mgmt\WordPress\TickerBoundary::feed(['race'=>880090,'max'=>100],true); }
+elseif ($path === '/ranking-preview') { echo '<h1>Results preview</h1>' . do_shortcode(\Cor\Mgmt\WordPress\SitePages::content(880092, 'results')); }
+elseif ($path === '/media-picker-preview') { echo '<h1>Media reference preview</h1><form>'; \Cor\Mgmt\WordPress\MediaPicker::field('legacy_image', 'wp-content/uploads/synthetic-old-logo.png'); echo '</form>'; }
 elseif ($path === '/ticker-admin' || $page === 'cor-mgmt-ticker') { $_GET['race']='880090'; \Cor\Mgmt\WordPress\TickerBoundary::page(); }
 elseif ($path === '/responses' || $page === 'cor-mgmt-responses') { \Cor\Mgmt\WordPress\CommunicationAdmin::page(); }
 elseif ($path === '/archives') { \Cor\Mgmt\WordPress\ArchiveBoundary::page(); }
 elseif ($path === '/event-page') {
     echo '<link rel="stylesheet" href="/assets/teams.css">';
     $kind = is_string($_GET['kind'] ?? null) ? $_GET['kind'] : '';
-    if (!in_array($kind, ['team', 'teams', 'results', 'ticker', 'map', 'donations'], true)) { http_response_code(404); exit; }
+    if (!in_array($kind, ['team', 'teams', 'results', 'ticker', 'map', 'donations', 'entry', 'send'], true)) { http_response_code(404); exit; }
     echo '<h1>Event page preview</h1>' . do_shortcode(\Cor\Mgmt\WordPress\SitePages::content(880090, $kind));
 }
 elseif ($page === 'cor-mgmt-exchange' || $path === '/moderation') { \Cor\Mgmt\WordPress\ExchangeBoundary::page(); }

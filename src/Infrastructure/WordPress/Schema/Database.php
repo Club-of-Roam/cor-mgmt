@@ -40,6 +40,39 @@ final class Database
             throw new MigrationException('database_query_failed');
         }
     }
+
+    /** Compare read values in each original column's encoding, including binary and NULL fields.
+     * @param array<string,string|null> $snapshot
+     */
+    public function snapshotPredicate(string $table, array $snapshot): string
+    {
+        if ($snapshot === []) {
+            throw new \RuntimeException('missing_record');
+        }
+        $columns = array_column($this->rows($this->prepare('SHOW FULL COLUMNS FROM %i', $table)), null, 'Field');
+        $parts = [];
+        foreach ($snapshot as $field => $value) {
+            if (!isset($columns[$field])) {
+                throw new \RuntimeException('snapshot_column_changed');
+            }
+            if ($value === null) {
+                $parts[] = $this->prepare('%i IS NULL', $field);
+                continue;
+            }
+            $right = $this->prepare('CAST(%s AS BINARY)', $value);
+            $collation = $columns[$field]['Collation'];
+            if (is_string($collation)) {
+                $charset = explode('_', $collation, 2)[0];
+                if (!preg_match('/^[a-z0-9]+$/D', $charset)) {
+                    throw new \RuntimeException('snapshot_charset_invalid');
+                }
+                // mysqli returns text in the connection charset. Convert the parameter back, not the original bytes.
+                $right = $this->prepare('CAST(CONVERT(%s USING %i) AS BINARY)', $value, $charset);
+            }
+            $parts[] = $this->prepare('CAST(%i AS BINARY)=', $field) . $right;
+        }
+        return implode(' AND ', $parts);
+    }
     /** @return list<array<string,string|null>> */
     public function rows(string $sql): array
     {
@@ -119,6 +152,9 @@ final class Database
         $this->lockName = $name;
         $this->lockConnection = $this->scalar('SELECT CONNECTION_ID()');
         try {
+            if (InternalUpgrade::blocks($this)) {
+                throw new MigrationException('maintenance_in_progress');
+            }
             if (!$maintenance) {
                 $rawState = $this->option('cor_mgmt_live_transition');
                 $state = json_decode($rawState ?? '', true);

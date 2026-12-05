@@ -9,7 +9,7 @@ use Cor\Mgmt\Application\Communication\CommunicationException;
 /** Shared plain-text content; substitutions are simultaneous and header-safe. */
 final readonly class MessageText
 {
-    public const FIELDS = ['name','names','team_name','link','code','inviter','invitee','donation','thumbs','event_name'];
+    public const FIELDS = ['name','names','team_name','link','code','inviter','invitee','donation','thumbs','event_name','requirements'];
     public function __construct(public string $subject, public string $message, bool $enabled = true)
     {
         if (strlen($subject) > 998 || strlen($message) > 200000 || preg_match('/[\r\n\x00]/', $subject) || str_contains($message, "\0") || ($enabled && (trim($subject) === '' || trim($message) === ''))) {

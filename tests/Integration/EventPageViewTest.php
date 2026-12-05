@@ -73,10 +73,10 @@ final class EventPageViewTest extends TestCase
                 self::assertSame(1, substr_count($html, '<h3>' . SitePages::label($kind) . '</h3>'));
                 $message = match ($kind) {
                     'team' => $user ? ($phase === 1 ? 'Team name' : 'Team registration is closed.') : 'Log in to manage your team.',
-                    'teams' => $phase === 0 ? 'Team registration has not opened yet.' : 'No teams meet the participation requirements yet.',
-                    'results' => $phase < 3 ? 'The race has not started yet.' : 'No results are available yet.',
-                    'ticker' => $phase === 0 ? 'Ticker display is disabled' : 'No messages sent yet.',
-                    'map' => $phase === 0 ? 'Ticker display is disabled' : 'No locations have been shared yet.',
+                    'teams' => $phase === 4 ? 'The team view is currently unavailable.' : ($phase === 0 ? 'Team registration has not opened yet.' : 'No teams meet the participation requirements yet.'),
+                    'results' => $phase === 4 ? 'The verified archive view is unavailable.' : ($phase < 3 ? 'The race has not started yet.' : 'No results are available yet.'),
+                    'ticker' => $phase === 0 ? 'Ticker is not enabled.' : 'No messages sent yet.',
+                    'map' => 'No locations have been shared yet.',
                     'donations' => 'Donations are currently disabled',
                 };
                 self::assertStringContainsString($message, $html);
@@ -95,7 +95,7 @@ final class EventPageViewTest extends TestCase
         global $wpdb;
         $wpdb->delete($wpdb->prefix . 'h3_mgmt_races', ['id' => 880301]);
         $this->event(1, [], true);
-        self::assertStringContainsString('No teams are available.', do_shortcode(SitePages::content(880301, 'donations')));
+        self::assertStringContainsString('Donations are not available for this event yet.', do_shortcode(SitePages::content(880301, 'donations')));
     }
 
     public function testUnknownEventsAndInvalidAttributesHaveHeadingsAndAnExplanation(): void
@@ -115,7 +115,7 @@ final class EventPageViewTest extends TestCase
         $wpdb->insert($wpdb->prefix . 'h3_mgmt_teams', ['id' => 880303, 'race_id' => 880302, 'team_name' => 'Foreign event team', 'complete' => 1]);
         $_GET['id'] = '880303';
         $html = do_shortcode(SitePages::content(880301, 'teams'));
-        self::assertStringContainsString('No teams meet the participation requirements yet.', $html);
+        self::assertStringContainsString('This team is not available in this event.', $html);
         self::assertStringNotContainsString('Foreign event team', $html);
     }
 }

@@ -28,7 +28,7 @@ final class ArchiveBoundary
     public static function register(): void
     {
         add_action('admin_menu', static function (): void {
-            add_management_page(__('Archives and storage transition', 'h3-mgmt'), __('Archives and storage transition', 'h3-mgmt'), 'manage_options', 'cor-mgmt-archives', [self::class, 'page']);
+            \Cor\Mgmt\WordPress\AdminNavigation::managementPage(__('Archives and storage transition', 'h3-mgmt'), __('Archives and storage transition', 'h3-mgmt'), 'manage_options', 'cor-mgmt-archives', [self::class, 'page']);
         });
         add_filter('pre_do_shortcode_tag', [ArchiveFrontend::class, 'shortcode'], 5, 4);
         add_action('admin_post_cor_mgmt_archive', static function (): void {

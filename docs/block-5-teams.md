@@ -1,5 +1,7 @@
 # Block 5 – Teams und Profile
 
+Ergänzung 2026-12-05: Einladungsvorprüfung beim Öffnen, gezielte Namenspflicht und freundliche Phasen-/Kapazitätshinweise sind implementiert; die Annahme prüft dieselben Voraussetzungen erneut atomar. Homework zeigt jede Person einzeln und berücksichtigt die Spendenfreigabe. Gebühren-/Waiver-Bestätigung und Rücknahme erzeugen idempotente Nachrichten für die betroffene Person. Team-/Profilaufteilung und Tabellen wurden überarbeitet; gemeinsame Live-/Archivdarstellung verwendet getrennte Leser. [Änderungen](renewed-implementation.md), [Wiederabnahme D–F/J](renewed-acceptance.md), [Prüfbelege](verification.md).
+
 Stand 2026-11-04. Fachumbau im Kompatibilitätsbetrieb; kein Versionssprung und keine automatische Aktivierung einer Migrationsgeneration.
 
 ## Umfang und Einstiegspunkte

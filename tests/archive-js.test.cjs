@@ -55,3 +55,55 @@ test('authorization errors, malformed counters and wrong snapshot identities sto
         const h = harness([response]); await h.click('archive-step'); assert.equal(h.calls.length, 1); assert.match(h.status.textContent, /stopped|Unexpected/);
     }
 });
+
+const eventSource = fs.readFileSync(require('node:path').join(__dirname, '../js/cor-mgmt-event-archive.js'), 'utf8');
+function eventHarness(responses, options = {}) {
+    let submit;
+    const calls = [];
+    const status = {hidden: true, textContent: '', className: ''};
+    const button = {disabled: false, textContent: 'Archive'};
+    const confirmation = {required: false};
+    const review = {hidden: true, querySelector: () => confirmation};
+    const form = {
+        dataset: {url: options.foreign ? 'https://other.invalid/ajax' : '/ajax'},
+        reportValidity: () => options.confirmed !== false,
+        addEventListener: (_, listener) => { submit = listener; },
+        querySelector: selector => selector === '[data-cor-archive-status]' ? status : (selector === '[data-cor-archive-review]' ? review : button),
+        setAttribute: () => {}, removeAttribute: () => {},
+    };
+    class Fields extends FormData { constructor() { super(); this.set('cor_mgmt_nonce', 'synthetic'); } }
+    vm.runInNewContext(eventSource, {
+        document: {querySelectorAll: () => [form]},
+        window: {fetch: true, location: {href: 'https://example.invalid/admin', origin: 'https://example.invalid'}},
+        URL, FormData: Fields,
+        fetch: async (url, settings) => {
+            calls.push({url, settings});
+            const result = responses.shift();
+            return {ok: result.success, json: async () => result};
+        },
+    });
+    return {calls, status, button, review, confirmation, submit: () => submit({preventDefault: () => {}})};
+}
+const eventResult = (state, review = false) => ({success: true, data: {state, needs_review: review, done: state === 'sealed', message: state, copied: 10, total: 10}});
+
+test('event archiving never starts on load, missing consent or a foreign endpoint', async () => {
+    for (const options of [{confirmed: false}, {foreign: true}]) {
+        const h = eventHarness([], options); assert.equal(h.calls.length, 0); await h.submit(); assert.equal(h.calls.length, 0);
+    }
+});
+
+test('event archiving pauses for image review and publishes only after a fresh submission', async () => {
+    const h = eventHarness([eventResult('ready', true), eventResult('sealed')]);
+    await h.submit();
+    assert.equal(h.calls.length, 1); assert.equal(h.review.hidden, false); assert.equal(h.confirmation.required, true);
+    assert.match(h.status.className, /warning/); assert.equal(h.button.disabled, false);
+    await h.submit();
+    assert.equal(h.calls.length, 2); assert.match(h.status.className, /success/);
+    for (const {settings} of h.calls) { assert.equal(settings.method, 'POST'); assert.equal(settings.credentials, 'same-origin'); assert.equal(settings.redirect, 'error'); }
+});
+
+test('event archive errors and malformed completion stop without an automatic retry', async () => {
+    for (const response of [{success: false, data: {message: 'Review required'}}, {success: true, data: {state: 'sealed', done: false}}]) {
+        const h = eventHarness([response]); await h.submit(); assert.equal(h.calls.length, 1); assert.match(h.status.className, /error/); assert.equal(h.button.disabled, false);
+    }
+});

@@ -9,7 +9,7 @@ use Cor\Mgmt\Application\Communication\CommunicationException;
 /** Plain-text templates. Replacement values are never interpreted as more placeholders. */
 final readonly class AutoResponseTemplate
 {
-    public const ACTIONS = ['team-creation','invitation','invitation-accepted-inviter','invitation-accepted-invitee','package-paid','waiver-reached','new-sponsor','new-owner','publishable','paypal-please-owner','paypal-please-sponsor','paypal-thanks','debit-thanks-owner','debit-thanks-sponsor'];
+    public const ACTIONS = ['team-creation','invitation','invitation-accepted-inviter','invitation-accepted-invitee','package-paid','waiver-reached','package-paid-revoked','waiver-revoked','registration-closed-recoverable','registration-closed-incomplete','race-start-ready','race-start-route-missing','race-start-incomplete','new-sponsor','new-owner','publishable','paypal-please-owner','paypal-please-sponsor','paypal-thanks','debit-thanks-owner','debit-thanks-sponsor'];
     public const HISTORICAL_ACTIONS = ['paypal-please-owner','paypal-please-sponsor','paypal-thanks','debit-thanks-owner','debit-thanks-sponsor'];
     public const FIELDS = MessageText::FIELDS;
     /** @return list<string> */

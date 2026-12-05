@@ -13,6 +13,10 @@ final class ArchiveMedia
 
     private function source(string $reference): string
     {
+        $standard = $this->standardImage($reference);
+        if ($standard !== '') {
+            return $standard;
+        }
         if ($this->sourceRoot === null) {
             return \H3_MGMT_Media::safe_image_path($reference);
         }
@@ -33,6 +37,27 @@ final class ArchiveMedia
         }
         $info = @getimagesize($path);
         return $info && in_array($info['mime'], ['image/jpeg','image/png','image/gif','image/webp','image/bmp','image/x-ms-bmp','image/avif'], true) ? $path : '';
+    }
+
+    /** One bundled, known image only; never resolve arbitrary plugin paths. */
+    private function standardImage(string $reference): string
+    {
+        $plugin = dirname(__DIR__, 3) . '/h3-management.php';
+        $expected = plugins_url('img/team-profile-pic.png', $plugin);
+        $parts = wp_parse_url($reference);
+        $target = wp_parse_url($expected);
+        if (!is_array($parts) || !is_array($target) || isset($parts['user']) || isset($parts['pass'])) {
+            return '';
+        }
+        if (isset($parts['host']) && (strtolower($parts['host']) !== strtolower($target['host'] ?? '') || ($parts['port'] ?? null) !== ($target['port'] ?? null))) {
+            return '';
+        }
+        if (rawurldecode($parts['path'] ?? '') !== ($target['path'] ?? '')) {
+            return '';
+        }
+        $file = dirname(__DIR__, 3) . '/img/team-profile-pic.png';
+        $info = is_file($file) && !is_link($file) ? @getimagesize($file) : false;
+        return $info && $info['mime'] === 'image/png' ? $file : '';
     }
     /** @return array{file_name:string,file_hash:string,state:string} */
     public function capture(string $reference): array

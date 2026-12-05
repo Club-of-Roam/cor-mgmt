@@ -504,12 +504,12 @@ if ( ! class_exists( 'H3_MGMT_Admin_Table' ) ) :
 				}
 
 				if ( $this->args['with_bulk'] && is_array( $this->args['bulk_actions'] ) && ! empty( $this->args['bulk_actions'] ) ) {
-					$output .= '<div class="alignleft actions no-js-hide">';
+					$output .= '<div class="alignleft actions">';
 					if ( ! empty( $this->args['bulk_desc'] ) ) {
 						$output .= '<span class="desc">' . $this->args['bulk_desc'] . ':&nbsp;</span>';
 					}
 					if ( 1 < count( $this->args['bulk_actions'] ) ) {
-						$output .= '<select name="' . $this->args['bulk_param'] . '" id="' . $this->args['bulk_param'] . '" class="bulk-action simul-select">';
+						$output .= '<select name="' . 'bulk_todo' . '" id="' . $this->args['bulk_param'] . '-bottom' . '" class="bulk-action simul-select">';
 						foreach ( $this->args['bulk_actions'] as $bulk_action ) {
 							$output .= '<option value="' . $bulk_action['value'] . '">' . $bulk_action['label'] . '&nbsp;</option>';
 						}
@@ -518,7 +518,7 @@ if ( ! class_exists( 'H3_MGMT_Admin_Table' ) ) :
 						$bulk_action = $this->args['bulk_actions'][0];
 						$output     .= '<input type="hidden" name="' . $this->args['bulk_param'] . '" value="' . $bulk_action['value'] . '" />';
 					}
-					$output .= '<input type="submit" name="" id="bulk-action-submit" class="button-secondary do-bulk-action" value="' .
+					$output .= '<input type="submit" name="cor_bulk_bottom" id="bulk-action-submit-bottom" class="button-secondary do-bulk-action" value="' .
 						$this->args['bulk_btn'] . '"';
 					if ( ! empty( $this->args['bulk_confirm'] ) ) {
 						$output .= ' data-confirm="' . esc_attr((string) $this->args['bulk_confirm']) . '"';

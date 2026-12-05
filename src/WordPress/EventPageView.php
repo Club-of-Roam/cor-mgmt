@@ -84,6 +84,10 @@ final class EventPageView
             $output = '<p>' . esc_html($message) . '</p>';
         }
         $name = trim((string) ($event['name'] ?? '')) ?: __('Event', 'h3-mgmt');
-        return '<section class="cor-event-page" data-event-page="' . esc_attr($kind) . '"><h2>' . esc_html($name) . '</h2><h3>' . esc_html(SitePages::label($kind)) . '</h3>' . $output . '</section>';
+        $role = $kind === 'teams' && str_contains($output, 'class="cor-team-profile"') ? __('Team Profile', 'h3-mgmt') : SitePages::label($kind);
+        if ($kind === 'results' && str_contains($output, '<table') && !str_contains($output, 'cor-ranking-scroll')) {
+            $output = '<div class="cor-ranking-scroll" tabindex="0" role="region" aria-label="' . esc_attr__('Results and Rankings', 'h3-mgmt') . '">' . $output . '</div>';
+        }
+        return '<section class="cor-event-page" data-event-page="' . esc_attr($kind) . '"><h2>' . esc_html($name) . '</h2><h3>' . esc_html($role) . '</h3>' . $output . '</section>';
     }
 }

@@ -1,0 +1,27 @@
+.cor-mgmt-page-help p { max-width: 90ch; }
+body:has(.cor-mgmt-page-help) .wrap form[method=get] { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-block: 1rem; }
+body:has(.cor-mgmt-page-help) .wrap form[method=get] label { margin-inline-start: .25rem; }
+body:has(.cor-mgmt-page-help) .wrap input:not([type=checkbox],[type=radio]),
+body:has(.cor-mgmt-page-help) .wrap select,
+body:has(.cor-mgmt-page-help) .wrap textarea { max-width: 100%; box-sizing: border-box; }
+.cor-table-scroll { max-width: 100%; overflow-x: auto; margin-block: 1rem; }
+.cor-table-scroll:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }
+.cor-table-scroll table { min-width: 42rem; }
+.cor-exchange-entry { border-bottom: 1px solid #c3c4c7; padding: .8rem 0; }
+.cor-exchange-entry summary { cursor: pointer; min-height: 2rem; overflow-wrap: anywhere; }
+.cor-exchange-preview { display: inline-block; margin-inline-start: 1rem; color: #50575e; }
+.cor-exchange-entry textarea { width: min(100%, 55rem); }
+[data-cor-media] img { display: block; max-width: 12rem; max-height: 9rem; object-fit: contain; margin-block: .7rem; }
+[data-cor-media] img[hidden] { display: none; }
+#cor-internal-upgrade [hidden] { display: none !important; }
+[data-cor-media] button { margin: .4rem .4rem .4rem 0; }
+.cor-bulk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .75rem; }
+@media (max-width: 782px) {
+    body:has(.cor-mgmt-page-help) .wrap .button,
+    body:has(.cor-mgmt-page-help) .wrap select,
+    body:has(.cor-mgmt-page-help) .wrap input:not([type=hidden],[type=checkbox],[type=radio]) { min-height: 44px; }
+    body:has(.cor-mgmt-page-help) .wrap form[method=get] { align-items: stretch; }
+    body:has(.cor-mgmt-page-help) .wrap form[method=get] label { width: 100%; margin-top: .5rem; }
+    body:has(.cor-mgmt-page-help) .wrap form[method=get] select { flex: 1 1 100%; }
+    .cor-exchange-preview { display: block; margin: .4rem 0 0; }
+}

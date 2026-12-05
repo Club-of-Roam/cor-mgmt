@@ -11,9 +11,14 @@ document.addEventListener('click', (event) => {
     if (button.dataset.tickerLocation !== undefined) {
         const form = button.closest('form');
         const status = form.querySelector('[data-ticker-location-status]');
-        const fail = () => { status.textContent = button.dataset.error; button.disabled = false; };
-        if (!navigator.geolocation) { fail(); return; }
+        const fail = error => {
+            status.textContent = error?.code === 1 ? button.dataset.errorDenied : (error?.code === 3 ? button.dataset.errorTimeout : button.dataset.errorUnavailable);
+            status.textContent ||= button.dataset.error;
+            button.disabled = false;
+        };
+        if (!navigator.geolocation || !window.isSecureContext) { fail(); return; }
         button.disabled = true;
+        status.textContent = button.dataset.loading;
         navigator.geolocation.getCurrentPosition(position => {
             form.querySelector('[name=media]').value = `${position.coords.latitude},${position.coords.longitude}`;
             form.querySelector('[name=ticker_kind]').value = 'location';
@@ -23,7 +28,15 @@ document.addEventListener('click', (event) => {
         return;
     }
     if (button.dataset.tickerMap !== undefined) {
-        if (!window.L || container.dataset.loaded) return;
+        if (!window.L) {
+            const hint = document.createElement('p');
+            hint.setAttribute('role', 'status');
+            hint.textContent = button.dataset.error;
+            container.append(hint);
+            button.disabled = true;
+            return;
+        }
+        if (container.dataset.loaded) return;
         let points;
         try { points = JSON.parse(container.dataset.points); } catch { return; }
         if (!Array.isArray(points)) return;
@@ -99,4 +112,85 @@ document.addEventListener('click', (event) => {
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
     frame.allowFullscreen = true;
     container.replaceChild(frame, button);
+});
+
+/* Prepare an image first; the existing authenticated upload endpoint never publishes a post. */
+document.querySelectorAll('form[data-ticker-upload-url]').forEach(form => {
+    const fileInput = form.querySelector('input[type=file][name=photo]');
+    if (!fileInput || !window.XMLHttpRequest || !window.FormData || !window.File) return;
+    let uploadUrl;
+    try { uploadUrl = new URL(form.dataset.tickerUploadUrl, location.href); } catch { return; }
+    if (uploadUrl.origin !== location.origin) return;
+    const status = form.querySelector('[data-ticker-upload-status]');
+    const preview = form.querySelector('[data-ticker-image-preview]');
+    const submit = form.querySelector('button[type=submit]');
+    const attachment = form.querySelector('[name=attachment_id]');
+    let generation = 0;
+    let previousUrl = '';
+    const resized = async file => {
+        if (!['image/jpeg', 'image/png'].includes(file.type)) return file;
+        const url = URL.createObjectURL(file);
+        const picture = new Image();
+        try {
+            picture.src = url;
+            await picture.decode();
+            if (picture.naturalWidth * picture.naturalHeight > 24000000) throw new Error('Image dimensions exceed the supported limit.');
+            const factor = Math.min(1, 1200 / Math.max(picture.naturalWidth, picture.naturalHeight));
+            if (factor === 1) return file;
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(picture.naturalWidth * factor));
+            canvas.height = Math.max(1, Math.round(picture.naturalHeight * factor));
+            canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, file.type, 0.9));
+            if (!blob) throw new Error('Image preparation failed.');
+            return new File([blob], file.name, {type: file.type});
+        } finally { URL.revokeObjectURL(url); }
+    };
+    fileInput.addEventListener('change', async () => {
+        const current = ++generation;
+        const file = fileInput.files[0];
+        attachment.value = '0';
+        fileInput.name = 'photo';
+        fileInput.required = true;
+        if (!file) return;
+        submit.disabled = true;
+        status.textContent = form.dataset.tickerUploading;
+        preview.hidden = true;
+        try {
+            const prepared = await resized(file);
+            if (current !== generation) return;
+            if (prepared.size > Number(fileInput.dataset.tickerMaxSize)) throw new Error('Image exceeds the displayed upload limit.');
+            const body = new FormData();
+            body.set('action', 'cor_mgmt_upload_image');
+            body.set('race', form.elements.race.value);
+            body.set('cor_mgmt_nonce', form.elements.cor_mgmt_nonce.value);
+            body.set('photo', prepared, prepared.name);
+            const result = await new Promise((resolve, reject) => {
+                const request = new XMLHttpRequest();
+                request.open('POST', uploadUrl.href);
+                request.responseType = 'json';
+                request.timeout = 120000;
+                request.upload.addEventListener('progress', event => {
+                    if (current === generation && event.lengthComputable) status.textContent = `${form.dataset.tickerUploading} ${Math.round(event.loaded / event.total * 100)}%`;
+                });
+                request.addEventListener('load', () => request.status >= 200 && request.status < 300 && request.response?.success ? resolve(request.response.data) : reject(new Error('Upload rejected.')));
+                request.addEventListener('error', () => reject(new Error('Upload interrupted.')));
+                request.addEventListener('timeout', () => reject(new Error('Upload timed out.')));
+                request.send(body);
+            });
+            if (current !== generation) return;
+            if (!Number.isInteger(result.id) || result.id < 1) throw new Error('Invalid upload response.');
+            attachment.value = String(result.id);
+            fileInput.removeAttribute('name');
+            fileInput.required = false;
+            if (previousUrl) URL.revokeObjectURL(previousUrl);
+            previousUrl = URL.createObjectURL(prepared);
+            preview.src = previousUrl;
+            preview.hidden = false;
+            status.textContent = form.dataset.tickerUploaded;
+            submit.disabled = false;
+        } catch {
+            if (current === generation) status.textContent = form.dataset.tickerUploadError;
+        }
+    });
 });

@@ -4,7 +4,7 @@
 final class H3_MGMT_Maintenance {
     public static function register(): void {
         add_action('admin_menu', static function (): void {
-            add_management_page(__('Ticker maintenance', 'h3-mgmt'), __('Ticker maintenance', 'h3-mgmt'), 'manage_options', 'cor-mgmt-maintenance', [self::class, 'page']);
+            \Cor\Mgmt\WordPress\AdminNavigation::managementPage(__('Ticker maintenance', 'h3-mgmt'), __('Ticker maintenance', 'h3-mgmt'), 'manage_options', 'cor-mgmt-maintenance', [self::class, 'page']);
         });
     }
 

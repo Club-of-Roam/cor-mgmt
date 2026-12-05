@@ -57,7 +57,7 @@ final class ResultManager
         }
         return $context;
     }
-    /** @param array<int,array{rank:int,one:int,fixed:int,variable:int}> $entries
+    /** @param array<int,array{rank:int,one:int,fixed:int,variable:int,placement?:bool}> $entries
      * @return array<string,mixed>
      */
     public function submit(int $route, int $number, array $entries, string $revision, int $actor): array
@@ -82,6 +82,23 @@ final class ResultManager
             $scored = [];
             $totals = [];
             foreach ($entries as $id => $entry) {
+                if (!empty($entry['placement']) && $entry['rank'] !== 99) {
+                    throw new ResultException('invalid_rank');
+                }
+                $regular = $entry['rank'] !== 0 && ($entry['rank'] !== 99 || !empty($entry['placement']));
+                if ($regular && $entry['rank'] > count($ids)) {
+                    $preserved = false;
+                    foreach ($context->results as $old) {
+                        $metadata = json_decode($old['rules'] ?? '{}', true);
+                        $oldPlacement = is_array($metadata) && ($metadata['placement_kind'] ?? '') === 'regular';
+                        if ((int) $old['team_id'] === $id && (int) $old['stage_id'] === $stageId && (int) $old['rank_value'] === $entry['rank'] && $oldPlacement === !empty($entry['placement'])) {
+                            $preserved = true;
+                        }
+                    }
+                    if (!$preserved) {
+                        throw new ResultException('invalid_rank');
+                    }
+                }
                 try {
                     $points = Scoring::points($entry, $context->rules(), $number);
                 } catch (\InvalidArgumentException $error) {

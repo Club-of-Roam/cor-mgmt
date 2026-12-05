@@ -82,7 +82,22 @@ final class BroadcastAdmin
         }
         $audience = TeamBoundary::value('audience');
         if ($audience !== '') {
-            if (preg_match('/^(race|team)-([1-9][0-9]*)$/D', $audience, $parts)) {
+            if ($audience === 'event') {
+                $event = TeamBoundary::number(TeamBoundary::value('event_id', '0'));
+                $team = TeamBoundary::number(TeamBoundary::value('team_id', '0'));
+                if ($event < 1) {
+                    throw new CommunicationException('invalid_audience');
+                }
+                if ($team > 0) {
+                    global $wpdb;
+                    $owner = $wpdb->get_var($wpdb->prepare('SELECT race_id FROM %i WHERE id=%d', $wpdb->prefix . 'h3_mgmt_teams', $team));
+                    if ((int) $owner !== $event) {
+                        throw new CommunicationException('invalid_audience');
+                    }
+                }
+                $result['mode'] = $team > 0 ? 'team' : 'race';
+                $result['id'] = (string) ($team > 0 ? $team : $event);
+            } elseif (preg_match('/^(race|team)-([1-9][0-9]*)$/D', $audience, $parts)) {
                 $result['mode'] = $parts[1];
                 $result['id'] = $parts[2];
             } elseif (in_array($audience, ['self','email','all'], true)) {
@@ -143,7 +158,7 @@ final class BroadcastAdmin
     }
     private static function compose(): void
     {
-        $selection = self::selection();
+        $selection = ($_POST['audience'] ?? '') === 'event' && empty($_POST['event_id']) ? ['mode' => 'self', 'id' => '0', 'sender' => 'nr', 'email' => '', 'language' => ''] : self::selection();
         if (!isset($_POST['mode']) && is_string($_GET['email'] ?? null)) {
             $selection['mode'] = 'email';
             $selection['email'] = wp_unslash($_GET['email']);
@@ -152,23 +167,30 @@ final class BroadcastAdmin
         wp_nonce_field('cor-mgmt-broadcast', 'cor_mgmt_nonce', false);
         self::hidden('broadcast_operation', 'preview');
         echo '<p><label>' . esc_html__('Audience', 'h3-mgmt') . ' <select name="audience">';
-        foreach (['self' => __('Myself', 'h3-mgmt'), 'email' => __('Individual email address', 'h3-mgmt'), 'all' => __('All former participants (administrators)', 'h3-mgmt')] as $key => $label) {
-            echo '<option value="' . esc_attr($key) . '"' . selected($selection['mode'], $key, false) . '>' . esc_html($label) . '</option>';
+        foreach (['self' => __('Myself', 'h3-mgmt'), 'email' => __('Individual email address', 'h3-mgmt'), 'event' => __('Participants of an event or team', 'h3-mgmt'), 'all' => __('All former participants (administrators)', 'h3-mgmt')] as $key => $label) {
+            echo '<option value="' . esc_attr($key) . '"' . selected(in_array($selection['mode'], ['race', 'team'], true) ? 'event' : $selection['mode'], $key, false) . '>' . esc_html($label) . '</option>';
         }
-
+        echo '</select></label></p>';
         global $wpdb;
         $db = new Database($wpdb);
+        $eventId = $selection['mode'] === 'race' ? (int) $selection['id'] : ($selection['mode'] === 'team' ? (int) $db->scalar($db->prepare('SELECT race_id FROM %i WHERE id=%d', $db->table('h3_mgmt_teams'), (int) $selection['id'])) : 0);
+        echo '<p><label>' . esc_html__('Event', 'h3-mgmt') . ' <select name="event_id" data-cor-event data-cor-search="' . esc_attr__('Search events', 'h3-mgmt') . '"><option value="0">' . esc_html__('Choose an event', 'h3-mgmt') . '</option>';
         $events = $db->rows($db->prepare('SELECT id,name FROM %i ORDER BY id DESC', $db->table('h3_mgmt_races')));
+        $teams = [];
         foreach ($events as $event) {
             if (!\H3_MGMT_Security::can_object('races', 'edit', (int) $event['id'])) {
                 continue;
             }
-            echo '<option value="' . esc_attr('race-' . ($event['id'] ?? '')) . '"' . selected($selection['mode'] === 'race' ? $selection['id'] : '', $event['id'], false) . '>' . esc_html(__('Event', 'h3-mgmt') . ' #' . $event['id'] . ': ' . $event['name']) . '</option>';
-            foreach ($db->rows($db->prepare('SELECT id,team_name FROM %i WHERE race_id=%d ORDER BY id', $db->table('h3_mgmt_teams'), (int) $event['id'])) as $team) {
-                echo '<option value="' . esc_attr('team-' . ($team['id'] ?? '')) . '"' . selected($selection['mode'] === 'team' ? $selection['id'] : '', $team['id'], false) . '>' . esc_html(__('Team', 'h3-mgmt') . ' #' . $team['id'] . ': ' . $team['team_name']) . '</option>';
+            echo '<option value="' . esc_attr((string) $event['id']) . '"' . selected($eventId, (int) $event['id'], false) . '>' . esc_html($event['name'] ?? '') . '</option>';
+            foreach ($db->rows($db->prepare('SELECT id,team_name,race_id FROM %i WHERE race_id=%d ORDER BY team_name,id', $db->table('h3_mgmt_teams'), (int) $event['id'])) as $team) {
+                $teams[] = $team;
             }
         }
-        echo '</select></label></p>';
+        echo '</select></label></p><p><label>' . esc_html__('Team (optional)', 'h3-mgmt') . ' <select name="team_id" data-cor-team data-cor-search="' . esc_attr__('Search teams', 'h3-mgmt') . '"><option value="0">' . esc_html__('All participants of the selected event', 'h3-mgmt') . '</option>';
+        foreach ($teams as $team) {
+            echo '<option data-event="' . esc_attr((string) $team['race_id']) . '" value="' . esc_attr((string) $team['id']) . '"' . selected($selection['mode'] === 'team' ? $selection['id'] : '', $team['id'], false) . '>' . esc_html($team['team_name'] ?? '') . '</option>';
+        }
+        echo '</select></label></p><p class="description">' . esc_html__('For event mail, choose the event first, then optionally a team. Preview checks that the team belongs to that event.', 'h3-mgmt') . '</p>';
         foreach (['email' => __('Individual email address', 'h3-mgmt'), 'language' => __('Optional language filter, e.g. de or en', 'h3-mgmt')] as $key => $label) {
             echo '<p><label>' . esc_html($label) . ' <input type="text" name="' . esc_attr($key) . '" value="' . esc_attr($selection[$key]) . '"></label></p>';
         }

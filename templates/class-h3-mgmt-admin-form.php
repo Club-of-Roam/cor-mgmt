@@ -451,6 +451,12 @@ if ( ! class_exists( 'H3_MGMT_Admin_Form' ) ) :
 					break;
 
 				case 'text':
+					if (in_array($field['id'], ['owner_pic', 'sponsor_pic', 'logo_url'], true)) {
+						ob_start();
+						\Cor\Mgmt\WordPress\MediaPicker::field((string) $field['name'], (string) $field['value'], !empty($field['disabled']));
+						$output .= (string) ob_get_clean();
+						break;
+					}
 					$output .= '<input type="text"' .
 					'name="' . $field['name'] .
 					'" id="' . $field['id'] .

@@ -10,3 +10,19 @@
 .cor-ticker-map { width: 100%; height: 32rem; }
 .cor-ticker-pin { display: block; width: 18px; height: 18px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #111; }
 .cor-ticker button:focus-visible, .cor-ticker a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.cor-ticker-post.ticker-message { border: 0; padding: 1.5em; margin: 0 0 2.3em; box-sizing: border-box; }
+.cor-ticker-post.ticker-message { color: #162f3b; }
+.cor-ticker-post.ticker-message a:not(.button) { color: #002b3f; text-decoration: underline; }
+.cor-ticker-post .ticker-message-title { font-size: 1.1em; font-weight: 700; margin-block: 0 .4rem; }
+.cor-ticker-post .ticker-message-mates, .cor-ticker-post .ticker-message-time { font-size: 1em; padding: 0; margin: 0 0 .35rem; }
+.cor-ticker-post .cor-ticker-route-logo { width: 33px; height: 33px; max-width: 33px; object-fit: contain; float: left; padding: 0; margin: 0 10px 0 0; }
+.cor-ticker-post .the-message { font-weight: 700; font-style: italic; padding: 1.5em 0 0; }
+.cor-ticker-types { display: flex; flex-wrap: wrap; gap: .6rem; margin-block: 1rem; }
+.cor-ticker-types .button { display: inline-block; padding: .65rem 1rem; border: 1px solid #005a75; border-radius: .25rem; min-height: 44px; text-decoration: none; }
+.cor-ticker-types [aria-current=page] { background: #005a75; color: #fff; }
+.cor-ticker-form { padding-block: 1rem; }
+.cor-ticker-form input, .cor-ticker-form textarea, .cor-ticker-form select { box-sizing: border-box; max-width: 100%; }
+.cor-ticker-form [data-ticker-image-preview] { display: block; max-width: 100%; max-height: 24rem; width: auto; height: auto; }
+.cor-ticker-form [hidden], .cor-ticker-types [hidden] { display: none; }
+.cor-ticker-form button, .cor-ticker-confirmation button { min-height: 44px; padding: .6rem 1rem; margin: .4rem .4rem .4rem 0; }
+.cor-ticker-confirmation > [role=status] { padding: 1rem; border-left: 4px solid #187438; background: #edf9f0; margin-block: 1rem; }

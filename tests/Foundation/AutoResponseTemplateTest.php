@@ -12,7 +12,7 @@ final class AutoResponseTemplateTest extends TestCase
 {
     public function testHistoricalPaymentKeysRemainReadableButAreNotEditableChoices(): void
     {
-        self::assertCount(9, AutoResponseTemplate::editableActions());
+        self::assertCount(16, AutoResponseTemplate::editableActions());
         self::assertSame([], array_values(array_intersect(AutoResponseTemplate::editableActions(), AutoResponseTemplate::HISTORICAL_ACTIONS)));
         foreach (AutoResponseTemplate::HISTORICAL_ACTIONS as $action) {
             self::assertSame($action, (new AutoResponseTemplate($action, 'en', false, 'Historical', 'Preserved text'))->action);
@@ -21,7 +21,7 @@ final class AutoResponseTemplateTest extends TestCase
     public function testDefaultsAreBilingualRenderableAndDoNotEnableHistoricalPayments(): void
     {
         $templates = \Cor\Mgmt\Domain\AutoResponseDefaults::all();
-        self::assertCount(14, $templates);
+        self::assertCount(28, $templates);
         $keys = [];
         foreach ($templates as $template) {
             $keys[] = $template->action . ':' . $template->language;
@@ -35,7 +35,7 @@ final class AutoResponseTemplateTest extends TestCase
             self::assertStringNotContainsString('%', $rendered['message']);
             self::assertStringContainsString("\n", $rendered['message']);
         }
-        self::assertCount(14, array_unique($keys));
+        self::assertCount(28, array_unique($keys));
     }
     public function testLanguageAliasesHaveOneCanonicalKey():void
     {

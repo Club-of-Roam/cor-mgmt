@@ -63,7 +63,7 @@ final class MailQueueAdmin
             return;
         }
         echo '<div class="wrap"><h1>' . esc_html__('Event mail queue', 'h3-mgmt') . '</h1>';
-        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !isset($_POST['phase_prepare'])) {
             try {
                 $outcome = self::submit();
                 echo '<p role="status">' . esc_html__('Result:', 'h3-mgmt') . ' ' . esc_html($outcome) . '</p>';
@@ -97,6 +97,10 @@ final class MailQueueAdmin
             $page = is_string($rawPage) ? TeamBoundary::number(wp_unslash($rawPage)) : 1;
             $context = self::manager()->context($race, get_current_user_id(), $page, $message);
             echo '<h2>' . esc_html($context['event']['name'] ?? '') . '</h2><p>' . esc_html__('Messages use the event template and recipient snapshot recorded at the time of the action. No automatic background delivery is active.', 'h3-mgmt') . '</p>';
+            PhaseMessageAdmin::render($race);
+            if (isset($_POST['phase_prepare'])) {
+                $context = self::manager()->context($race, get_current_user_id(), $page, $message);
+            }
             if (!$context['server_enabled']) {
                 echo '<p class="notice notice-warning">' . esc_html__('Server delivery is disabled. Preview and administration remain available; no real email can be sent here.', 'h3-mgmt') . '</p>';
             }

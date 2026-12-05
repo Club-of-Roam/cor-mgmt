@@ -11,6 +11,29 @@ use Cor\Mgmt\Infrastructure\WordPress\Schema\Database;
 /** Native shortcode and moderation; no theme template or public GET mutation. */
 final class ExchangeBoundary
 {
+    public static function author(int $id): string
+    {
+        $user = get_userdata($id);
+        if (!$user) {
+            /* translators: %d: deleted WordPress account identifier. */
+            return sprintf(__('Deleted account #%d', 'h3-mgmt'), $id);
+        }
+        $name = trim((string) $user->first_name . ' ' . (string) $user->last_name);
+        /* translators: %d: WordPress account identifier. */
+        return $name !== '' ? $name : ((string) $user->display_name ?: sprintf(__('Account #%d', 'h3-mgmt'), $id));
+    }
+
+    public static function time(string $value): string
+    {
+        // Keep the stored local date and time; presentation never changes timezone or data.
+        return preg_match('/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}):\d{2}$/D', $value, $match) ? $match[1] : $value;
+    }
+
+    public static function preview(string $value): string
+    {
+        $text = trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags($value)) ?? '');
+        return mb_strlen($text) > 50 ? mb_substr($text, 0, 50) . '…' : $text;
+    }
     public static function manager(): Exchange
     {
         global $wpdb;
@@ -19,7 +42,7 @@ final class ExchangeBoundary
     public static function register(): void
     {
         add_action('admin_menu', static function (): void {
-            add_management_page(__('HitchMate XChange moderation', 'h3-mgmt'), __('HitchMate XChange', 'h3-mgmt'), 'manage_options', 'cor-mgmt-exchange', [self::class, 'page']);
+            \Cor\Mgmt\WordPress\AdminNavigation::managementPage(__('HitchMate XChange moderation', 'h3-mgmt'), __('HitchMate XChange', 'h3-mgmt'), 'manage_options', 'cor-mgmt-exchange', [self::class, 'page']);
         });
     }
     public static function submit(bool $moderation = false): int
@@ -67,8 +90,7 @@ final class ExchangeBoundary
             global $h3_mgmt_races;
             $rows = $manager->messages((int) $h3_mgmt_races->get_active_race(), $page);
             foreach ($rows as $row) {
-                $user = get_userdata((int) $row['user_id']);
-                echo '<article><h3>' . esc_html($user ? (string) $user->first_name : '') . ' · ' . esc_html($row['time'] ?? '') . '</h3><p>' . nl2br(esc_html($row['message'] ?? '')) . '</p></article>';
+                echo '<article><h3>' . esc_html(self::author((int) $row['user_id'])) . ' · ' . esc_html(self::time($row['time'] ?? '')) . '</h3><p>' . nl2br(esc_html($row['message'] ?? '')) . '</p></article>';
             }
             self::pagination($page, count($rows), false);
             echo '<h3>' . esc_html__('Your own message', 'h3-mgmt') . '</h3><p>' . esc_html__('Messages are public. Include only contact details you want to publish.', 'h3-mgmt') . '</p>';
@@ -111,7 +133,9 @@ final class ExchangeBoundary
             echo '<p>' . esc_html__('Global notice board, including older entries. Moderation preserves an audit trail. No automatic cleanup is configured.', 'h3-mgmt') . '</p>';
             foreach ($rows as $row) {
                 $id = (int) $row['id'];
-                echo '<details><summary>' . esc_html('#' . $id . ' · User ' . $row['user_id'] . ' · ' . $row['time']) . '</summary>';
+                echo '<details class="cor-exchange-entry"><summary><strong>' . esc_html(self::author((int) $row['user_id'])) . '</strong> · ' . esc_html(self::time($row['time'] ?? '')) . ' <span class="cor-exchange-preview">' . esc_html(self::preview($row['message'] ?? '')) . '</span></summary>';
+                /* translators: 1: entry identifier, 2: WordPress account identifier. */
+                echo '<p class="description">' . esc_html(sprintf(__('Entry #%1$d · Account #%2$d', 'h3-mgmt'), $id, (int) $row['user_id'])) . '</p>';
                 self::form($manager->context(get_current_user_id(), $id, true), true);
                 foreach ($manager->history(get_current_user_id(), $id) as $entry) {
                     echo '<p>' . esc_html($entry['created_at'] . ' · ' . $entry['operation'] . ' · User ' . $entry['actor_id']) . '</p>';

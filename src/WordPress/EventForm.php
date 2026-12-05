@@ -30,7 +30,7 @@ final class EventForm
             echo '<details' . ($type === 'race' && $id > 0 ? '' : ' open') . '><summary><strong>' . esc_html(self::text($section['title'] ?? '')) . '</strong></summary><table class="form-table"><tbody>';
             foreach ($section['fields'] as $field) {
                 if (is_array($field)) {
-                    self::field($type, $field, $editable);
+                    self::field($type, $field, $editable, $id === 0);
                 }
             }
             echo '</tbody></table></details>';
@@ -44,11 +44,12 @@ final class EventForm
                 SitePages::render($id);
             }
             ResultBoundary::enableForm($id);
+            EventArchive::render($id);
         }
         echo '</div>';
     }
     /** @param array<string|int,mixed> $field */
-    private static function field(string $resource, array $field, bool $editable): void
+    private static function field(string $resource, array $field, bool $editable, bool $new): void
     {
         $key = self::text($field['id'] ?? '');
         if ($resource === 'race' && in_array($key, ['team_overview_link', 'donation_link_link'], true)) {
@@ -62,10 +63,38 @@ final class EventForm
             echo '<input type="hidden" name="' . esc_attr($key) . '" value="' . esc_attr($value) . '">';
             return;
         }
-        $description = wp_strip_all_tags(self::text($field['desc'] ?? ''));
+        $description = html_entity_decode(wp_strip_all_tags(self::text($field['desc'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $control = 'cor-event-' . $key;
         echo '<tr><th scope="row"><label for="' . esc_attr($control) . '">' . esc_html(wp_strip_all_tags($label)) . '</label></th><td>';
-        if ($resource === 'race' && $key === 'status') {
+        if (in_array($key, ['logo_url', 'team_picture_url'], true)) {
+            echo '<div data-cor-media><input class="regular-text" type="text"';
+            self::attributes($control, $key, $disabled);
+            echo ' value="' . esc_attr($value) . '"><img' . ($value === '' ? ' hidden' : ' src="' . esc_url(\Cor\Mgmt\Infrastructure\WordPress\ImageReference::url($value)) . '"') . ' alt="' . esc_attr__('Selected image', 'h3-mgmt') . '">';
+            if (!$disabled) {
+                echo '<button type="button" class="button" hidden data-cor-media-choose>' . esc_html__('Choose image from Media Library', 'h3-mgmt') . '</button><button type="button" class="button" data-cor-media-remove>' . esc_html__('Remove image', 'h3-mgmt') . '</button>';
+            }
+            echo '</div>';
+        } elseif ($key === 'color_code') {
+            echo '<input class="regular-text" type="text" maxlength="6" pattern="[0-9a-fA-F]{6}" data-cor-color="' . esc_attr__('Choose route color', 'h3-mgmt') . '"';
+            self::attributes($control, $key, $disabled);
+            echo ' value="' . esc_attr($value) . '">';
+        } elseif ($key === 'country_3166_alpha_2') {
+            $codes = explode(' ', 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW');
+            if ($value !== '' && !in_array($value, $codes, true)) {
+                $codes[] = $value;
+            }
+            $value = $value !== '' ? $value : ($new ? 'DE' : '');
+            echo '<select data-cor-countries data-cor-search="' . esc_attr__('Search country or code', 'h3-mgmt') . '"';
+            self::attributes($control, $key, $disabled);
+            echo '>';
+            if ($value === '') {
+                echo '<option value="" selected>—</option>';
+            }
+            foreach ($codes as $code) {
+                echo '<option value="' . esc_attr($code) . '"' . selected($value, $code, false) . '>' . esc_html($code === 'DE' ? __('Germany (DE)', 'h3-mgmt') : $code) . '</option>';
+            }
+            echo '</select>';
+        } elseif ($resource === 'race' && $key === 'status') {
             echo '<select';
             self::attributes($control, $key, $disabled);
             echo '>';

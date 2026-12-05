@@ -51,6 +51,21 @@ final class TeamManagementTest extends TestCase
     {
         try{$operation();self::fail('Expected '.$reason);}catch(ParticipationException $error){self::assertSame($reason,$error->reason);}
     }
+    public function testUnconfiguredEmptyQuestionsAreHiddenButHistoricalAnswersArePreserved(): void
+    {
+        global $wpdb;
+        $this->team();
+        $html = TeamFrontend::dashboard(2);
+        foreach (range(1, 4) as $number) { self::assertStringNotContainsString('name="meta_' . $number . '"', $html); }
+        self::assertStringContainsString('Additional team answer 5', $html);
+        self::assertStringContainsString('Keep answer', $html);
+        TeamBoundary::manager()->save(2, $this->one, ['description' => 'Changed description'], []);
+        self::assertSame('Keep answer', $this->repo->find('team', 40)['meta_5']);
+        $wpdb->update($wpdb->prefix . 'h3_mgmt_races', ['information_text' => '{"1en":"How do you travel?"}'], ['id' => 2]);
+        $html = TeamFrontend::dashboard(2);
+        self::assertStringContainsString('How do you travel?', $html);
+        self::assertStringContainsString('name="meta_1"', $html);
+    }
     public static function phases(): array {return [[0],[1],[2],[3],[4]];}
     #[DataProvider('phases')]
     public function testNewTeamRequiresOpenRegistration(int $phase): void
@@ -131,7 +146,7 @@ final class TeamManagementTest extends TestCase
     {
         global $wpdb;$this->team(2,40,$this->one,0,0);$settings=json_decode($this->repo->find('race',2)['setting'],true);$settings['dis_fee']=0;$settings['startingpoint']=0;$settings['start_route_id']=12;$wpdb->update($wpdb->prefix.'h3_mgmt_races',['setting'=>wp_json_encode($settings)],['id'=>2]);
         $wpdb->update($wpdb->prefix.'h3_mgmt_teammates',['paid'=>0],['id'=>140]);wp_set_current_user($this->admin);
-        $first=TeamBoundary::manager()->confirm([140],'paid',true);self::assertSame('1',$this->repo->find('team',40)['complete']);self::assertSame('12',$this->repo->find('team',40)['route_id']);self::assertCount(1,$first['events']);
+        $first=TeamBoundary::manager()->confirm([140],'paid',true);self::assertSame('1',$this->repo->find('team',40)['complete']);self::assertSame('12',$this->repo->find('team',40)['route_id']);self::assertSame(['package-paid', 'publishable'], array_column($first['events'], 'action'));
         self::assertSame([],TeamBoundary::manager()->confirm([140],'paid',true)['events']);
         TeamBoundary::manager()->confirm([140],'paid',false);self::assertSame('0',$this->repo->find('team',40)['complete']);self::assertSame('0',$this->repo->find('team',40)['route_id']);
     }
@@ -144,6 +159,33 @@ final class TeamManagementTest extends TestCase
     {
         global $wpdb;$this->team(4,40,$this->one,1,14);$settings=json_decode($this->repo->find('race',4)['setting'],true);$settings['dis_shirt_size']=0;$wpdb->update($wpdb->prefix.'h3_mgmt_races',['setting'=>wp_json_encode($settings)],['id'=>4]);
         TeamBoundary::manager()->profile($this->one,['shirt_size'=>'0']);self::assertSame('1',$this->repo->find('team',40)['complete']);self::assertSame('14',$this->repo->find('team',40)['route_id']);
+    }
+    public function testArchivedMembershipDoesNotBlockCurrentProfileAndTeamEdits(): void
+    {
+        global $wpdb;
+        $this->team(2, 40, $this->one, 1, 12);
+        $this->team(5, 41, $this->one, 1, 15);
+        update_option('cor_mgmt_archive_active_5', str_repeat('a', 32), false);
+        self::assertTrue(\Cor\Mgmt\Infrastructure\WordPress\Archive::locked(new Database($wpdb), 5));
+        $frozen = $this->repo->find('team', 41);
+        $member = $this->repo->find('teammate', 141);
+        TeamBoundary::manager()->profile($this->one, ['city' => 'Neue Grüße aus Köln']);
+        self::assertSame('Neue Grüße aus Köln', $this->repo->profile($this->one)['city']);
+        TeamBoundary::manager()->save(2, $this->one, ['description' => 'Current team remains editable'], [], revision: TeamBoundary::manager()->revision(2, 40));
+        self::assertSame('Current team remains editable', $this->repo->find('team', 40)['description']);
+        self::assertSame($frozen, $this->repo->find('team', 41));
+        self::assertSame($member, $this->repo->find('teammate', 141));
+        $this->rejected('archive_locked', fn () => TeamBoundary::manager()->save(5, $this->one, ['description' => 'Forbidden archive edit'], []));
+    }
+    public function testProfileEditCannotChangeASourceDuringArchivePreparation(): void
+    {
+        global $wpdb;
+        $this->team(2, 40, $this->one, 1, 12);
+        $this->team(4, 41, $this->one, 1, 14);
+        $wpdb->insert($wpdb->prefix . 'cor_mgmt_archive_runs', ['snapshot_id' => str_repeat('b', 32), 'race_id' => 4, 'mode' => 'completion', 'state' => 'copy', 'plan' => '{}', 'kind_index' => 0, 'copied' => 0, 'created_at' => 1, 'actor_id' => $this->admin]);
+        $before = $this->repo->profile($this->one);
+        $this->rejected('archive_locked', fn () => TeamBoundary::manager()->profile($this->one, ['city' => 'Must roll back']));
+        self::assertSame($before, $this->repo->profile($this->one));
     }
     public function testProfileUpdateRecalculatesOtherOpenTeamsWithoutRenderingWrites(): void
     {
@@ -190,7 +232,7 @@ final class TeamManagementTest extends TestCase
         self::assertStringContainsString('cor-team-feedback--error', $html);
         self::assertStringContainsString('role="alert"', $html);
         self::assertStringContainsString('Enter your first and last name', $html);
-        self::assertStringContainsString('<code>required_names</code>', $html);
+        self::assertStringContainsString('Enter your first and last name', $html);
         self::assertStringContainsString('value="Synthetic draft &lt;b&gt;team&lt;/b&gt;"', $html);
         self::assertStringContainsString('Keep my draft', $html);
         self::assertStringContainsString('value="Unsaved city"', $html);
@@ -275,8 +317,8 @@ final class TeamManagementTest extends TestCase
         ])], ['id' => 2]);
         $before = $this->repo->find('team', 40);
         $html = do_shortcode('[h3-team-dashboard race="2"]');
-        self::assertStringContainsString('to-do-done"><strong>Own fee</strong>', $html);
-        self::assertStringContainsString('to-do-do">Other fees', $html);
+        self::assertStringContainsString('to-do-done">You: <strong>Own fee</strong>', $html);
+        self::assertStringContainsString('to-do-do">Example Person: Other fees', $html);
         self::assertStringNotContainsString('<script>', $html);
         self::assertStringNotContainsString('Disabled waiver', $html);
         self::assertSame($before, $this->repo->find('team', 40));
@@ -306,16 +348,16 @@ final class TeamManagementTest extends TestCase
         $_POST['cor_mgmt_nonce'] = 'invalid';
         self::assertStringContainsString('<code>not_permitted</code>', TeamFrontend::dashboard(2));
         $_POST = $request; $_POST['invitation_request'] = str_repeat('b', 32); $_POST['cor_team_revision'] = 'stale';
-        self::assertStringContainsString('<code>stale_record</code>', TeamFrontend::dashboard(2));
+        self::assertStringContainsString('The team or race changed.', TeamFrontend::dashboard(2));
         $_POST = $request; $_POST['invitation_email'] = 'foreign@example.invalid';
-        self::assertStringContainsString('<code>invalid_invitation</code>', TeamFrontend::dashboard(2));
+        self::assertStringContainsString('This invitation is invalid, consumed or revoked.', TeamFrontend::dashboard(2));
         wp_set_current_user($this->two); $_POST = $request; $_POST['cor_mgmt_nonce'] = wp_create_nonce('cor-mgmt-team-2');
-        self::assertStringContainsString('<code>invalid_invitation</code>', TeamFrontend::dashboard(2));
+        self::assertStringContainsString('This invitation is invalid, consumed or revoked.', TeamFrontend::dashboard(2));
         wp_set_current_user($this->one);
         $settings = json_decode($this->repo->find('race', 2)['setting'], true); $settings['status'] = 2;
         $wpdb->update($wpdb->prefix . 'h3_mgmt_races', ['setting' => wp_json_encode($settings)], ['id' => 2]);
         $_POST = $request;
-        self::assertStringContainsString('<code>phase_locked</code>', TeamFrontend::dashboard(2));
+        self::assertStringContainsString('This action is not available in the current race phase.', TeamFrontend::dashboard(2));
         $_POST = []; self::assertStringNotContainsString('Resend invitation', TeamFrontend::dashboard(2));
         self::assertSame($original, $this->repo->related('token', 'team_id', '40'));
     }
@@ -341,11 +383,11 @@ final class TeamManagementTest extends TestCase
         $_POST = $input; self::assertStringContainsString('already have pending invitations', TeamFrontend::dashboard(2));
         self::assertCount(1, $this->repo->related('token', 'team_id', '40'));
         $_POST['cor_mgmt_nonce'] = 'invalid'; self::assertStringContainsString('<code>not_permitted</code>', TeamFrontend::dashboard(2));
-        $_POST = $input; $_POST['cor_team_revision'] = str_repeat('0', 64); self::assertStringContainsString('<code>stale_record</code>', TeamFrontend::dashboard(2));
-        $_POST = $input; $_POST['invitations'] = ''; self::assertStringContainsString('<code>invalid_email</code>', TeamFrontend::dashboard(2));
+        $_POST = $input; $_POST['cor_team_revision'] = str_repeat('0', 64); self::assertStringContainsString('The team or race changed.', TeamFrontend::dashboard(2));
+        $_POST = $input; $_POST['invitations'] = ''; self::assertStringContainsString('Check the invitation email addresses.', TeamFrontend::dashboard(2));
         $_POST = $input; wp_set_current_user($this->two); $_POST['cor_mgmt_nonce'] = wp_create_nonce('cor-mgmt-team-2'); self::assertStringContainsString('<code>missing_team</code>', TeamFrontend::dashboard(2));
         wp_set_current_user($this->one); $_POST = $input; $settings['status'] = 2; $wpdb->update($wpdb->prefix . 'h3_mgmt_races', ['setting' => wp_json_encode($settings)], ['id' => 2]);
-        self::assertStringContainsString('<code>phase_locked</code>', TeamFrontend::dashboard(2));
+        self::assertStringContainsString('This action is not available in the current race phase.', TeamFrontend::dashboard(2));
         self::assertCount(1, $this->repo->related('token', 'team_id', '40'));
     }
     public function testProfileBoundaryValidatesBeforeWritingAndParticipantFormUsesNativeControls(): void
@@ -450,6 +492,7 @@ final class TeamManagementTest extends TestCase
         $store=new class(new ParticipationRepository($database)) implements \Cor\Mgmt\Application\Teams\ParticipationStore {
             public function __construct(private ParticipationRepository $inner){}
             public function find(string $type,int $id):array{return $this->inner->find($type,$id);}
+            public function archived(int $race):bool{return $this->inner->archived($race);}
             public function related(string $type,string $field,string $value):array{return $this->inner->related($type,$field,$value);}
             public function insert(string $type,array $values):int{if($type==='token'){throw new ParticipationException('injected_failure');}return $this->inner->insert($type,$values);}
             public function update(string $type,array $old,array $values):void{$this->inner->update($type,$old,$values);}
@@ -489,5 +532,69 @@ final class TeamManagementTest extends TestCase
         $editor=\Cor\Mgmt\WordPress\EventAdmin::editor();
         $this->rejected('participation_setup_required',fn()=>$editor->save('race',1,['num_teammember_min'=>'2'],$editor->revision('race',1)));
         self::assertSame($before,$this->repo->find('race',1));self::assertSame('1',$this->repo->find('team',40)['complete']);
+    }
+
+    public function testInvitationPreflightShowsMissingNamesOnlyAndDoesNotConsumeTheToken(): void
+    {
+        $this->team();
+        $result = TeamBoundary::manager()->inviteMembers(2, $this->one, ['team-module-two@example.invalid'], TeamBoundary::manager()->revision(2, 40));
+        $code = $result['events'][0]['code'];
+        update_user_meta($this->two, 'first_name', '');
+        update_user_meta($this->two, 'last_name', '');
+        wp_set_current_user($this->two);
+        $_GET['invitation'] = $code;
+        $html = TeamFrontend::dashboard(2);
+        self::assertStringContainsString('Accept invitation', $html);
+        self::assertStringContainsString('name="first_name"', $html);
+        self::assertStringContainsString('name="last_name"', $html);
+        self::assertStringNotContainsString('name="birthday"', $html);
+        self::assertStringNotContainsString('name="shirt_size"', $html);
+        self::assertStringNotContainsString('name="team_name"', $html);
+        self::assertSame([], TeamBoundary::manager()->owned(2, $this->two));
+        self::assertSame('40', TeamBoundary::manager()->invitation($code, 2)['team_id']);
+        $this->rejected('required_names', fn () => TeamBoundary::manager()->save(2, $this->two, [], ['first_name' => 'Second', 'last_name' => '  '], $code));
+        self::assertSame('40', TeamBoundary::manager()->invitation($code, 2)['team_id']);
+        TeamBoundary::manager()->save(2, $this->two, [], ['first_name' => 'Second', 'last_name' => 'Person'], $code);
+        self::assertSame('40', TeamBoundary::manager()->owned(2, $this->two)['id']);
+    }
+
+    public function testFullAndClosedInvitationPreflightNeverShowsAStorageErrorOrJoinForm(): void
+    {
+        global $wpdb;
+        $this->team();
+        $result = TeamBoundary::manager()->inviteMembers(2, $this->one, ['team-module-three@example.invalid'], TeamBoundary::manager()->revision(2, 40));
+        $code = $result['events'][0]['code'];
+        $wpdb->insert($wpdb->prefix . 'h3_mgmt_teammates', ['team_id' => 40, 'user_id' => $this->two]);
+        wp_set_current_user($this->three);
+        $_GET['invitation'] = $code;
+        $html = TeamFrontend::dashboard(2);
+        self::assertStringContainsString('cannot be accepted because the team is full', $html);
+        self::assertStringNotContainsString('Accept invitation', $html);
+        self::assertStringNotContainsString('name="first_name"', $html);
+        self::assertStringNotContainsString('Changes not saved', $html);
+        self::assertStringNotContainsString('Error code', $html);
+        $settings = json_decode($this->repo->find('race', 2)['setting'], true);
+        $settings['status'] = 2;
+        $wpdb->update($wpdb->prefix . 'h3_mgmt_races', ['setting' => wp_json_encode($settings)], ['id' => 2]);
+        $html = TeamFrontend::dashboard(2);
+        self::assertStringContainsString('Registration is closed. This invitation cannot be accepted now.', $html);
+        self::assertStringNotContainsString('Changes not saved', $html);
+        self::assertSame([], TeamBoundary::manager()->owned(2, $this->three));
+        wp_set_current_user($this->one); $_GET = [];
+        $html = TeamFrontend::dashboard(2);
+        self::assertStringNotContainsString('Pending invitations', $html);
+        self::assertStringNotContainsString('team-module-three@example.invalid', $html);
+    }
+
+    public function testForeignInvitationDoesNotRevealTheInvitedTeamName(): void
+    {
+        $this->team();
+        $result = TeamBoundary::manager()->inviteMembers(2, $this->one, ['team-module-two@example.invalid'], TeamBoundary::manager()->revision(2, 40));
+        wp_set_current_user($this->three);
+        $_GET['invitation'] = $result['events'][0]['code'];
+        $html = TeamFrontend::dashboard(2);
+        self::assertStringContainsString('no longer available for this account', $html);
+        self::assertStringNotContainsString('Keep team', $html);
+        self::assertStringNotContainsString('Accept invitation', $html);
     }
 }

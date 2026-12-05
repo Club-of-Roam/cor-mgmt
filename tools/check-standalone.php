@@ -107,15 +107,19 @@ try {
         $assert(\Cor\Mgmt\WordPress\Lifecycle::ready(), 'Standalone runtime not ready.');
         $db = new \Cor\Mgmt\Infrastructure\WordPress\Schema\Database($wpdb);
         $assert((new \Cor\Mgmt\Infrastructure\WordPress\TickerImport($db))->status()['state'] === 'native', 'Fresh ticker requires cor-ticker.');
+        ob_start();
+        try { \Cor\Mgmt\WordPress\UpgradeAssistant::render(); $upgradeHtml = (string) ob_get_contents(); } finally { ob_end_clean(); }
+        $assert($upgradeHtml === '', 'Fresh installation offers an unnecessary historical transition.');
         $wpdb->insert($wpdb->prefix.'h3_mgmt_races',['id'=>91,'name'=>'Synthetic standalone event','setting'=>'{"status":1,"num_teammember_min":1,"num_teammember_max":3}']);
         $_SERVER['REQUEST_METHOD']='POST';
         $teamPage = 0;
-        foreach(['team','teams','results','ticker','map'] as $kind){
+        foreach(['team','teams','results','ticker','map','donations','entry','send'] as $kind){
             $_POST=['race_id'=>'91','kind'=>$kind,'page_operation'=>'create','cor_mgmt_nonce'=>wp_create_nonce('cor-mgmt-pages')];
             $id=\Cor\Mgmt\WordPress\SitePages::submit();
             if($kind==='team'){$teamPage=$id;}
             $assert($id===\Cor\Mgmt\WordPress\SitePages::submit(),'Duplicate setup page.');
             $assert(get_post_status($id)==='draft','Setup published content without review.');
+            $assert(str_starts_with(get_the_title($id), 'Synthetic standalone event:'), 'New CMS page title omits the event name.');
             wp_update_post(['ID'=>$id,'post_status'=>'publish']);
             $assert(str_contains(\Cor\Mgmt\WordPress\SitePages::url(91,$kind),'/subdirectory/'),'Subdirectory page link lost.');
             wp_set_current_user(0);
@@ -141,7 +145,7 @@ try {
         $assert(!is_wp_error(activate_plugin($entry,'',false,false)),'Reinstall failed.');
         $assert(file_put_contents($directory . '/passed', "passed\n") !== false, 'Cannot record completed acceptance.');
         $completed = true;
-        echo "Standalone ZIP: fresh activation, standard theme, five page roles, replay, public rendering, subdirectory, deactivation, reactivation and data-preserving uninstall/reinstall passed.\n";
+        echo "Standalone ZIP: fresh activation, standard theme, eight page roles, event titles, no historical assistant, replay, public rendering, subdirectory, deactivation, reactivation and data-preserving uninstall/reinstall passed.\n";
     }
 } finally {
     if (!$child) {

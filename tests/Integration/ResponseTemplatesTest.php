@@ -65,7 +65,7 @@ final class ResponseTemplatesTest extends TestCase
         $document = new \DOMDocument();
         $document->loadHTML('<meta charset="utf-8">' . $html, LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($document);
-        self::assertSame(9, $xpath->query('//select[@name="template_action"]/option')->length);
+        self::assertSame(16, $xpath->query('//select[@name="template_action"]/option')->length);
         self::assertSame(0, $xpath->query('//a[contains(@href,"paypal") or contains(@href,"debit")]')->length);
         self::assertSame(1, $xpath->query('//select[@name="template_action"]/option[@selected and @value="team-creation"]')->length);
         self::assertStringNotContainsString('Historical PayPal', $html);
@@ -76,12 +76,12 @@ final class ResponseTemplatesTest extends TestCase
         $this->save(301, 'Keep custom text', false);
         $revision = $this->templates->context(301, 42)['revision'];
         $this->rejected('forbidden', fn () => $this->templates->addDefaults(301, 99, $revision));
-        self::assertSame('13', $this->templates->addDefaults(301, 42, $revision)['created']);
+        self::assertSame('27', $this->templates->addDefaults(301, 42, $revision)['created']);
         $this->rejected('stale_templates', fn () => $this->templates->addDefaults(301, 42, $revision));
         self::assertSame('Keep custom text', $this->templates->resolve(301, 'team-creation', 'en')->subject);
         self::assertFalse($this->templates->resolve(301, 'team-creation', 'en')->enabled);
         self::assertStringContainsString('%link%', $this->templates->resolve(301, 'invitation', 'de')->message);
-        self::assertCount(14, $this->templates->context(301, 42)['templates']);
+        self::assertCount(28, $this->templates->context(301, 42)['templates']);
         $before = $this->templates->context(301, 42);
         self::assertSame('0', $this->templates->addDefaults(301, 42, $before['revision'])['created']);
         self::assertSame($before, $this->templates->context(301, 42));
@@ -103,7 +103,7 @@ final class ResponseTemplatesTest extends TestCase
         self::assertSame('1', $this->templates->transfer(302, 301, 42, $preview['fingerprint'], true)['replaced']);
         self::assertSame('Source text', $this->templates->resolve(302, 'team-creation', 'en')->subject);
         self::assertFalse($this->templates->resolve(302, 'team-creation', 'en')->enabled);
-        self::assertCount(14, $this->templates->context(302, 42)['templates']);
+        self::assertCount(28, $this->templates->context(302, 42)['templates']);
         self::assertSame($source, $this->templates->context(301, 42));
         $row = $this->db->rows($this->db->prepare('SELECT payload FROM %i WHERE race_id=302 ORDER BY id DESC LIMIT 1', $this->db->table('cor_mgmt_communication_history')))[0];
         $payload = json_decode($row['payload'], true);

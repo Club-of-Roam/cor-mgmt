@@ -19,7 +19,7 @@ final class SchemaTools
     {
         add_action('wp_ajax_cor_mgmt_schema', [self::class,'request']);
         add_action('admin_enqueue_scripts', static function (string $hook): void {
-            if ($hook === 'tools_page_cor-mgmt-system') {
+            if (in_array($hook, ['tools_page_cor-mgmt-system', 'cor-mgmt-tools_page_cor-mgmt-system'], true)) {
                 wp_enqueue_script('cor-mgmt-schema', plugins_url('js/h3-mgmt-schema.js', dirname(__DIR__, 2) . '/h3-management.php'), [], '1.3', true);
             }
         });
@@ -51,6 +51,10 @@ final class SchemaTools
         try {
             $db = new Database($wpdb);
             $runtime = Services::get();
+            $upgrade = (new \Cor\Mgmt\Infrastructure\WordPress\Schema\InternalUpgrade($db, $runtime->clock, $runtime->random))->state();
+            if (in_array($operation, ['start', 'step'], true) && ($upgrade['stage'] ?? '') === 'complete') {
+                throw new MigrationException('internal_upgrade_complete');
+            }
             $runner = new Runner($db, $runtime->clock, $runtime->random);
             if ($operation === 'install') {
                 (new Installer($db))->fresh();
@@ -183,13 +187,17 @@ final class SchemaTools
         if ($status === InstallationStatus::Fresh || (new Installer($db))->pendingFresh()) {
             echo '<p><button type="button" class="button button-primary" data-operation="install">' . esc_html__('Set up plugin tables', 'h3-mgmt') . '</button></p>';
         } elseif ($status === InstallationStatus::Ready) {
-            echo '<p><button type="button" class="button" data-operation="preflight">' . esc_html__('Check existing data', 'h3-mgmt') . '</button></p>';
             echo '<p><label><input type="checkbox" data-backup> ' . esc_html__('A restorable backup is available.', 'h3-mgmt') . '</label></p>';
             echo '<p><label><input type="checkbox" data-quiesced> ' . esc_html__('Source writes, background jobs and external writers are stopped for the complete copy and verification.', 'h3-mgmt') . '</label></p>';
-            echo '<p><button type="button" class="button button-primary" data-operation="start">' . esc_html__('Prepare migration copy', 'h3-mgmt') . '</button></p>';
-            if ($run !== null) {
-                echo '<p><button type="button" class="button" data-operation="step" data-run="' . esc_attr($run) . '">' . esc_html__('Resume existing copy', 'h3-mgmt') . '</button> ';
-                echo '<button type="button" class="button" data-operation="abandon" data-run="' . esc_attr($run) . '">' . esc_html__('Close this run and retain its data', 'h3-mgmt') . '</button></p>';
+            $upgrade = json_decode($db->option(\Cor\Mgmt\Infrastructure\WordPress\Schema\InternalUpgrade::OPTION) ?? '{}', true);
+            if ($db->option('cor_mgmt_fresh_install') === null && ($upgrade['stage'] ?? '') !== 'complete') {
+                echo '<details><summary>' . esc_html__('Advanced migration comparison and recovery', 'h3-mgmt') . '</summary><p>' . esc_html__('Use the guided internal transition above for the regular one-time upgrade. These individual controls are retained for diagnosis and recovery.', 'h3-mgmt') . '</p><p><button type="button" class="button" data-operation="preflight">' . esc_html__('Check existing data', 'h3-mgmt') . '</button></p>';
+                echo '<p><button type="button" class="button" data-operation="start">' . esc_html__('Prepare migration copy', 'h3-mgmt') . '</button></p>';
+                if ($run !== null) {
+                    echo '<p><button type="button" class="button" data-operation="step" data-run="' . esc_attr($run) . '">' . esc_html__('Resume existing copy', 'h3-mgmt') . '</button> ';
+                    echo '<button type="button" class="button" data-operation="abandon" data-run="' . esc_attr($run) . '">' . esc_html__('Close this run and retain its data', 'h3-mgmt') . '</button></p>';
+                }
+                echo '</details>';
             }
         }
         echo '<pre role="status" aria-live="polite" data-report></pre></section>';

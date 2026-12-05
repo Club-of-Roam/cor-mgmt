@@ -8,6 +8,7 @@ namespace Cor\Mgmt\Domain;
 final class Scoring
 {
     public const VERSION = '2.0.0';
+    public const MAX_RANK = 65535;
     public const PLACEMENTS = [0 => 0, 1 => 20, 2 => 17, 3 => 14, 4 => 12, 5 => 10, 6 => 8, 7 => 6, 8 => 5, 9 => 4, 10 => 3, 11 => 2, 12 => 1, 99 => 0];
 
     /** @param array{rank:int,one:int,fixed:int,variable:int} $entry
@@ -15,7 +16,7 @@ final class Scoring
      */
     public static function points(array $entry, array $rules, int $stage): int
     {
-        if (!isset(self::PLACEMENTS[$entry['rank']]) || $stage < 1) {
+        if ($entry['rank'] < 0 || $entry['rank'] > self::MAX_RANK || $stage < 1) {
             throw new \InvalidArgumentException('invalid_rank');
         }
         foreach (['one', 'fixed'] as $flag) {
@@ -37,7 +38,7 @@ final class Scoring
         ) {
             throw new \InvalidArgumentException('bonus_disabled');
         }
-        return self::PLACEMENTS[$entry['rank']] + $entry['one'] + $entry['fixed'] * (int) $amount + $entry['variable'];
+        return (self::PLACEMENTS[$entry['rank']] ?? 0) + $entry['one'] + $entry['fixed'] * (int) $amount + $entry['variable'];
     }
 
     /** Competition ranking: stable ID order within ties, independently of display limits.

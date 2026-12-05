@@ -1,5 +1,7 @@
 # Block 6 – Ergebnisse, Punkte und Ranglisten
 
+Ergänzung 2026-12-05: Erzeugbare Ergebniseingabeseite, sichtbare Wertungsaktivierung und gesonderte Abschlussansicht nach Speichern implementiert. Platzierungswahl für kleine Routen an geeignete Teamzahl angepasst; mehr als zwölf reguläre Ränge benötigen weiterhin eine fachliche Punktevergabe. Gemeinsamer Live-/Archivrenderer `PublicRanking` erhält historische Summen und Wertungsregeln, fordert für aktive Ranglistenteilnahme eine gültige Route und verwendet einen eigenen mobilen Scrollbereich. [Änderungen](renewed-implementation.md), [Wiederabnahme H/K](renewed-acceptance.md), [Prüfbelege](verification.md).
+
 Stand 2026-11-05. Neue Wertung im Kompatibilitätsbetrieb implementiert; vollständige Archiv-, Bestands- und Browserabnahme bleibt offen. Plugin- und bisherige Schema-/Migrationsversionen bleiben unverändert.
 
 ## Fachlogik und Speicher

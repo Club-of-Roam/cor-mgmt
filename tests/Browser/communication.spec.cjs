@@ -4,7 +4,8 @@ const { spawn, execFileSync } = require('node:child_process');
 const { randomBytes } = require('node:crypto');
 const net = require('node:net');
 const path = require('node:path');
-let base, token, server, env;
+const os = require('node:os');
+let base, token, server, env, serverErrors = '';
 const root = path.resolve(__dirname, '../..');
 const tool = path.join(root, 'tools/communication-browser.php');
 const php = process.env.COR_TEST_PHP || 'php';
@@ -20,7 +21,7 @@ test.beforeAll(async () => {
   execFileSync(php, [tool, 'prepare'], { cwd: root, env, timeout: 90000 });
   server = spawn(php, ['-S', `127.0.0.1:${port}`, tool], { cwd: root, env, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
   let error = '';
-  server.stderr.on('data', data => { error += data.toString(); });
+  server.stderr.on('data', data => { error += data.toString(); serverErrors += data.toString(); });
   const until = Date.now() + 30000;
   while (Date.now() < until) {
     try { const response = await fetch(base); if (response.status === 403) return; } catch { /* Server is starting. */ }
@@ -33,6 +34,10 @@ test.afterAll(async () => {
   if (server) { server.kill(); await new Promise(resolve => server.once('exit', resolve)); }
   if (env) execFileSync(php, [tool, 'cleanup'], { cwd: root, env, timeout: 90000 });
 });
+test.afterEach(async ({page}, info) => {
+  if (!page) return;
+  if (info.status !== info.expectedStatus) await info.attach('synthetic-php-diagnostics', {body: serverErrors, contentType: 'text/plain'});
+});
 async function identity(context, actor) {
   await context.addCookies([{ name: 'cor_test_browser', value: token, url: base }, { name: 'cor_test_actor', value: actor, url: base }]);
   await context.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
@@ -41,6 +46,44 @@ async function axe(page) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
   expect(results.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) }))).toEqual([]);
 }
+
+test('public teams and rankings stay usable at smartphone widths and keyboard focus', async ({ page, context }) => {
+  await identity(context, 'guest');
+  for (const width of [320, 375, 768]) {
+    await page.setViewportSize({width, height: 900});
+    await page.goto(base + '/event-page?kind=teams');
+    await expect(page.locator('.cor-team-card')).toHaveCount(2);
+    if (width === 375) await page.screenshot({path: path.join(os.tmpdir(), 'cor-ui-teams-375.png'), fullPage: true});
+    await page.getByRole('searchbox', {name: 'Search teams', exact: true}).fill('Other synthetic');
+    await page.getByRole('button', {name: 'Filter', exact: true}).click();
+    await expect(page.locator('.cor-team-card')).toHaveCount(1);
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.window.innerWidth)).toBe(true);
+    await axe(page);
+    await page.goto(base + '/ranking-preview');
+    const scroll = page.getByRole('region', {name: 'Results and Rankings', exact: true});
+    await expect(scroll).toBeVisible();
+    if (width === 375) await page.screenshot({path: path.join(os.tmpdir(), 'cor-ui-ranking-375.png'), fullPage: true});
+    await scroll.focus();
+    await page.keyboard.press('End');
+    expect(await scroll.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.window.innerWidth)).toBe(true);
+    await expect(page.getByRole('columnheader', {name: 'Stage 6', exact: true})).toHaveCount(1);
+    await axe(page);
+  }
+});
+
+test('historical relative media references do not block native form validation', async ({page, context}) => {
+  await identity(context, 'admin');
+  await page.goto(base + '/media-picker-preview');
+  const reference = page.getByRole('textbox', {name: 'Image reference', exact: true});
+  await expect(reference).toHaveValue('wp-content/uploads/synthetic-old-logo.png');
+  await expect(page.getByRole('img', {name: 'Selected image', exact: true})).toHaveAttribute('src', base + '/wp-content/uploads/synthetic-old-logo.png');
+  expect(await reference.evaluate(input => input.checkValidity())).toBe(true);
+  await page.addScriptTag({path: path.join(root, 'js/cor-mgmt-admin-ui.js')});
+  await page.getByRole('button', {name: 'Remove image', exact: true}).click();
+  await expect(reference).toHaveValue('');
+  await expect(page.getByRole('img', {name: 'Selected image', exact: true})).toBeHidden();
+});
 
 for (const actor of ['guest', 'member']) {
   test(`all event pages show the event and page headings for ${actor}`, async ({ page, context }) => {
@@ -262,6 +305,7 @@ test('team invitations and requirements precede a separately saved personal prof
   await identity(context, 'member');
   await page.goto(base + '/event-page?kind=team');
   await expect(page.getByRole('heading', {name: 'Homework Assignments', exact: true})).toBeVisible();
+  await page.screenshot({path: path.join(os.tmpdir(), 'cor-ui-dashboard.png'), fullPage: true});
   const settings = page.locator('.cor-team-settings');
   const homework = page.locator('.cor-team-requirements');
   await page.setViewportSize({width: 1280, height: 900});
@@ -427,16 +471,19 @@ test('web ticker submits and comments with keyboard access and rejects forged no
   await page.keyboard.press('Enter');
   const post = page.locator('article').filter({ hasText: 'Browser ticker text' }).first();
   await expect(post).toBeVisible();
+  await expect(page.getByText('Message saved successfully.', {exact: true}).first()).toBeVisible();
+  await page.goto(base + '/ticker');
   await page.getByText('Write a comment', { exact: true }).first().click();
   const comment = page.locator('details .cor-ticker-form').first();
   await comment.getByLabel('Message', { exact: true }).fill('Browser ticker comment');
   await comment.getByRole('button', { name: 'Send message' }).click();
+  await page.goto(base + '/ticker');
   await expect(page.locator('article').filter({ hasText: 'Browser ticker comment' })).toHaveCount(1);
   await axe(page);
   await page.locator('.cor-ticker-form').first().locator('[name=cor_mgmt_nonce]').evaluate(el => { el.value = 'forged'; });
   await page.locator('.cor-ticker-form').first().getByLabel('Message', { exact: true }).fill('Forged browser message');
   await page.locator('.cor-ticker-form').first().getByRole('button', { name: 'Send message' }).click();
-  await expect(page.getByText(/Submission rejected/)).toBeVisible();
+  await expect(page.getByText(/Your message could not be saved/)).toBeVisible();
   await page.goto(base + '/ticker');
   await expect(page.locator('article').filter({ hasText: 'Forged browser message' })).toHaveCount(0);
 });
@@ -445,7 +492,7 @@ test('web ticker accepts a real multipart image and rotates a separate copy', as
   await identity(context, 'member');
   await page.goto(base + '/ticker');
   const form = page.locator('.cor-ticker-form').first();
-  await form.getByLabel('Message type').selectOption('image');
+  await page.getByRole('link', {name: 'Image with text', exact: true}).click();
   await form.getByLabel('Message', { exact: true }).fill('Browser ticker image');
   await form.locator('input[type=file]').setInputFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNg+M/wHwAEAQH/cetH5QAAAABJRU5ErkJggg==', 'base64') });
   await form.getByRole('button', { name: 'Send message' }).click();
@@ -468,11 +515,12 @@ test('web ticker media requires consent and native moderation hides without dele
   page.on('request', request => { if (new URL(request.url()).origin !== base) external.push(request.url()); });
   await page.goto(base + '/ticker');
   let form = page.locator('.cor-ticker-form').first();
-  await form.getByLabel('Message type').selectOption('video');
+  await page.getByRole('link', {name: 'YouTube video', exact: true}).click();
   await form.getByLabel('Message', { exact: true }).fill('Browser ticker video');
-  await form.getByLabel('Coordinates (latitude,longitude) or YouTube URL').fill('https://youtu.be/abcdefghijk');
+  await form.getByLabel('YouTube link').fill('https://youtu.be/abcdefghijk');
   await form.getByRole('button', { name: 'Send message' }).click();
   expect(external).toEqual([]);
+  await page.goto(base + '/ticker');
   await expect(page.locator('iframe')).toHaveCount(0);
   expect(errors).toEqual([]);
   await expect(page.locator('script[src="/assets/ticker.js"]')).toHaveCount(1);
@@ -488,26 +536,27 @@ test('web ticker media requires consent and native moderation hides without dele
   await page.goto(base + '/ticker');
   await expect(page.locator('article').filter({ hasText: 'Browser ticker video' })).toHaveCount(0);
   form = page.locator('.cor-ticker-form').first();
-  await form.getByLabel('Message type').selectOption('location');
+  await page.getByRole('link', {name: 'Location', exact: true}).click();
   await form.getByLabel('Message', { exact: true }).fill('Browser position');
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 52, longitude: 13 });
   await form.getByRole('button', { name: 'Use my current location' }).click();
-  await expect(form.getByLabel('Coordinates (latitude,longitude) or YouTube URL')).toHaveValue('52,13');
+  await expect(form.getByLabel('Coordinates (latitude,longitude)')).toHaveValue('52,13');
   await form.getByRole('button', { name: 'Send message' }).click();
   await expect(page.getByRole('button', { name: 'Load OpenStreetMap (external connection)', exact: true })).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
+  await page.getByRole('link', {name: 'Write another message'}).click();
   form = page.locator('.cor-ticker-form').first();
-  await form.getByLabel('Message type').selectOption('location');
+  await page.getByRole('link', {name: 'Location', exact: true}).click();
   await form.getByLabel('Message', { exact: true }).fill('Browser position again');
-  await form.getByLabel('Coordinates (latitude,longitude) or YouTube URL').fill('53,14');
+  await form.getByLabel('Coordinates (latitude,longitude)').fill('53,14');
   await form.getByRole('button', { name: 'Send message' }).click();
   await identity(context, 'other');
   await page.goto(base + '/ticker');
   form = page.locator('.cor-ticker-form').first();
-  await form.getByLabel('Message type').selectOption('location');
+  await page.getByRole('link', {name: 'Location', exact: true}).click();
   await form.getByLabel('Message', { exact: true }).fill('Other route position');
-  await form.getByLabel('Coordinates (latitude,longitude) or YouTube URL').fill('55,15');
+  await form.getByLabel('Coordinates (latitude,longitude)').fill('55,15');
   await form.getByRole('button', { name: 'Send message' }).click();
   let tiles = 0;
   await context.route('https://tile.openstreetmap.org/**', route => {

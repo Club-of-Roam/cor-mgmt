@@ -74,6 +74,79 @@ final class ResultManagementTest extends TestCase
     {
         try{$operation();self::fail('Expected '.$reason);}catch(ResultException $error){self::assertSame($reason,$error->reason);}
     }
+    private function addTeams(int $count): void
+    {
+        global $wpdb;
+        for ($index = 2; $index < $count; ++$index) {
+            $id = 940 + $index;
+            $wpdb->insert($wpdb->prefix . 'h3_mgmt_teams', ['id' => $id, 'race_id' => 900, 'route_id' => 901, 'team_name' => 'Team ' . $id, 'complete' => 1]);
+        }
+    }
+    private function rankedEntries(int $count): array
+    {
+        $entries = [];
+        for ($index = 0; $index < $count; ++$index) {
+            $entries[940 + $index] = ['rank' => $index + 1, 'one' => 0, 'fixed' => 0, 'variable' => 0, 'placement' => $index === 98];
+        }
+        return $entries;
+    }
+    public function testThirteenthPlacementIsSelectableAndKeepsBonusesWithoutExtraBasePoints(): void
+    {
+        $this->addTeams(13); $this->ready();
+        $form = ResultFrontend::form(901, 6);
+        self::assertStringContainsString('<option value="13">13</option>', $form);
+        self::assertStringNotContainsString('<option value="14">', $form);
+        $entries = $this->rankedEntries(13);
+        $entries[940] = ['rank' => 13, 'one' => 1, 'fixed' => 1, 'variable' => 7];
+        $this->submit(6, $entries);
+        $context = ResultBoundary::repository()->context(901);
+        $row = array_column($context->results, null, 'team_id')[940];
+        self::assertSame('13', $row['rank_value']); self::assertSame('13', $row['points']);
+        self::assertStringContainsString('<option value="13" selected=', ResultFrontend::form(901, 6));
+        $revision = $context->revision(); $this->submit(6, $entries);
+        self::assertSame($revision, ResultBoundary::manager()->view(901)->revision());
+        global $wpdb; $wpdb->update($wpdb->prefix . 'h3_mgmt_teams', ['complete' => 0], ['id' => 952]);
+        unset($entries[952]); $this->submit(6, $entries);
+        self::assertStringContainsString('<option value="13" selected=', ResultFrontend::form(901, 6));
+    }
+    public function testRegularNinetyNinthPlaceAndLegacyDisqualificationRemainDistinct(): void
+    {
+        $this->addTeams(100); $this->ready();
+        $form = ResultFrontend::form(901, 1);
+        self::assertStringContainsString('<option value="place-99">99</option>', $form);
+        self::assertStringContainsString('<option value="99">Disqualified</option>', $form);
+        $entries = $this->rankedEntries(100);
+        $entries[940] = ['rank' => 99, 'one' => 0, 'fixed' => 0, 'variable' => 0, 'placement' => true];
+        $entries[941] = ['rank' => 99, 'one' => 0, 'fixed' => 0, 'variable' => 0];
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = ['route' => '901', 'stage' => '1', 'cor_mgmt_nonce' => wp_create_nonce('cor-mgmt-ranking-901'), 'cor_result_revision' => ResultBoundary::manager()->view(901)->revision()];
+        foreach ($entries as $id => $entry) { $_POST['rank-' . $id] = !empty($entry['placement']) ? 'place-99' : (string) $entry['rank']; }
+        self::assertStringContainsString('successfully saved', ResultBoundary::save());
+        $context = ResultBoundary::repository()->context(901); $rows = array_column($context->results, null, 'team_id');
+        self::assertFalse(ResultFrontend::isDisqualified($rows[940])); self::assertTrue(ResultFrontend::isDisqualified($rows[941]));
+        self::assertSame('0', $rows[940]['points']); self::assertSame('0', $rows[941]['points']);
+        self::assertSame('0', array_column($context->teams, null, 'id')[940]['rank_stage_1']);
+        self::assertSame('99', array_column($context->teams, null, 'id')[941]['rank_stage_1']);
+        self::assertStringContainsString('<option value="place-99" selected=', ResultFrontend::form(901, 1));
+        $html = \Cor\Mgmt\WordPress\PublicRanking::render(900, []);
+        self::assertSame(1, substr_count($html, 'Disqualified'));
+        self::assertSame(1, substr_count($html, 'aria-current="page"'));
+        self::assertMatchesRegularExpression('/aria-current="page"[^>]*>All routes<\/a>/', $html);
+        $_GET['ranking_route'] = '901';
+        self::assertMatchesRegularExpression('/aria-current="page"[^>]*>Result route<\/a>/', \Cor\Mgmt\WordPress\PublicRanking::render(900, []));
+        $revision = $context->revision(); $this->submit(1, $entries);
+        self::assertSame($revision, ResultBoundary::manager()->view(901)->revision());
+    }
+    public function testExtendedRankOutsideTheRouteAndForgedPlacementKindAreRejectedAtomically(): void
+    {
+        $this->addTeams(13); $this->ready(); $entries = $this->rankedEntries(13);
+        $entries[952]['rank'] = 14;
+        $this->rejected('invalid_rank', fn () => $this->submit(1, $entries));
+        self::assertSame([], ResultBoundary::repository()->context(901)->results);
+        $entries[952]['rank'] = 13; $entries[952]['placement'] = true;
+        $this->rejected('invalid_rank', fn () => $this->submit(1, $entries));
+        self::assertSame([], ResultBoundary::repository()->context(901)->results);
+    }
     public function testActivationIsExplicitIdempotentAndVersioned(): void
     {
         self::assertSame('',ResultBoundary::repository()->race(900)->version);
@@ -129,7 +202,7 @@ final class ResultManagementTest extends TestCase
     {
         $this->ready();$this->submit(1,$this->entries());$revision=ResultBoundary::manager()->view(901)->revision();
         $this->submit(1,$this->entries());self::assertSame($revision,ResultBoundary::manager()->view(901)->revision());
-        $this->submit(1,$this->entries(3));$this->submit(1,$this->entries());
+        $this->submit(1,$this->entries(2));$this->submit(1,$this->entries());
         self::assertNotSame($revision,ResultBoundary::manager()->view(901)->revision());
         $this->rejected('stale_results',fn()=>ResultBoundary::manager()->submit(901,1,$this->entries(2),$revision,$this->owner));
     }

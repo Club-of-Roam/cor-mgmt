@@ -29,6 +29,7 @@ final class H3_MGMT_Security {
             try {
                 $db = new \Cor\Mgmt\Infrastructure\WordPress\Schema\Database($wpdb);
                 $runtime = \Cor\Mgmt\WordPress\Services::get();
+                if (\Cor\Mgmt\Infrastructure\WordPress\Schema\InternalUpgrade::blocks($db)) { return false; }
                 if (!(new \Cor\Mgmt\Infrastructure\WordPress\Schema\Cutover($db, $runtime->clock, $runtime->random))->runtimeReady()) { return false; }
             } catch (Throwable) { return false; }
         }
@@ -118,6 +119,9 @@ final class H3_MGMT_Security {
 
     /** Validate before adapting POST routing for legacy controllers. GET never becomes a write. */
     public static function admin_request(string $resource): bool {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && (($_POST['bulk_position'] ?? '') === 'bottom' || isset($_POST['cor_bulk_bottom'])) && is_string($_POST['bulk_todo'] ?? null)) {
+            $_POST['todo'] = $_POST['bulk_todo'];
+        }
         $special = ['emails' => 'h3_mgmt_send_emails', 'autoresponses' => 'h3_mgmt_edit_autoresponses', 'statistics' => 'h3-mgmt-view-statistics'];
         if (isset($special[$resource])) {
             if (!current_user_can($special[$resource])) { return false; }
@@ -136,7 +140,7 @@ final class H3_MGMT_Security {
             if (!is_scalar($value) && $key !== 'bulk') { return false; }
         }
         $allowed = match ($resource) {
-            'races' => ['save','delete','active','liveticker-set','liveticker-unset','liveticker-front-set','liveticker-front-unset','donation-set','donation-unset'],
+            'races' => ['save','phase','delete','active','liveticker-set','liveticker-unset','liveticker-front-set','liveticker-front-unset','donation-set','donation-unset'],
             'routes', 'stages' => ['save','delete','bulk-delete'],
             'teams' => ['save','delete'],
             'participants' => ['paid','unpaid','waiver-set','waiver-unset','bulk-paid','bulk-unpaid','bulk-waiver-set','bulk-waiver-unset'],
@@ -207,6 +211,20 @@ final class H3_MGMT_Security {
         foreach (['input','button','select','option','textarea','label'] as $tag) {
             $allowed[$tag] = array_fill_keys(['type','id','name','value','class','for','form','checked','selected','disabled','readonly','multiple','required','min','max','step','maxlength','size','rows','cols','title','accept','data-confirm','aria-describedby','aria-label','aria-invalid'], true);
         }
+        // Explicit hooks emitted by the native ticker. Never allow arbitrary data attributes or events.
+        $allowed['button'] += array_fill_keys(['data-ticker-map','data-ticker-location','data-ticker-video','data-ticker-position','data-error','data-error-denied','data-error-unavailable','data-error-timeout','data-loading','aria-live'], true);
+        $allowed['div'] = ($allowed['div'] ?? []) + array_fill_keys(['data-center','data-points','data-location-status','data-ticker-status','hidden'], true);
+        $allowed['p'] = ($allowed['p'] ?? []) + ['data-ticker-location-status' => true];
+        $allowed['form'] += array_fill_keys(['data-ticker-upload-url', 'data-ticker-uploading', 'data-ticker-uploaded', 'data-ticker-upload-error'], true);
+        $allowed['input']['data-ticker-max-size'] = true;
+        $allowed['img'] = ($allowed['img'] ?? []) + ['data-ticker-image-preview' => true, 'hidden' => true];
+        $allowed['p']['data-ticker-upload-status'] = true;
+        $allowed['div']['data-cor-media'] = true;
+        $allowed['button']['data-cor-media-choose'] = true;
+        $allowed['button']['data-cor-media-remove'] = true;
+        $allowed['button']['hidden'] = true;
+        $allowed['input']['autocomplete'] = true;
+        $allowed['noscript'] = [];
         return wp_kses($html, $allowed);
     }
 
